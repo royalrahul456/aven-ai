@@ -73,10 +73,11 @@ async def cmd_about(message: Message, user_settings: UserSettings, theme: Theme)
     about_text = (
         f"<blockquote><b>{theme.header_prefix} ABOUT {brand}</b>\n\n"
         f"<i>Next-generation conversational AI platform built specifically for high-speed Telegram interaction.</i>\n\n"
+        f"<b>✦ Developer & Creator:</b> Rahul Pachpute\n"
         f"<b>✦ Architecture:</b> Asynchronous Event Loop\n"
         f"<b>✦ Providers:</b> Groq, Google Gemini, Mistral AI\n"
         f"<b>✦ Web Grounding:</b> Real-time Multi-Engine\n"
-        f"<b>✦ Storage:</b> Persistent Async SQLite\n"
+        f"<b>✦ Storage:</b> Persistent Async SQLite / Supabase\n"
         f"<b>✦ Version:</b> <code>v{settings.BOT_VERSION}</code></blockquote>"
     )
     await message.reply(about_text, parse_mode="HTML", reply_markup=get_back_keyboard("nav:start"))
