@@ -18,9 +18,8 @@ router = Router(name="image_router")
 
 def get_image_action_keyboard(prompt: str) -> InlineKeyboardMarkup:
     """Action bar with quick style buttons and reroll."""
-    import base64
-    # Truncate prompt safely for callback data if needed
-    safe_p = prompt[:30]
+    # Truncate prompt safely to max 25 bytes to ensure callback_data never exceeds Telegram's 64-byte limit
+    safe_p = prompt.encode("utf-8")[:25].decode("utf-8", "ignore")
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [

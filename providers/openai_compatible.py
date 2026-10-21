@@ -63,7 +63,17 @@ class OpenAICompatibleProvider(AIProvider):
 
         messages.append({"role": "user", "content": prompt})
 
-        candidate_models = [self.model, "openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b", "gpt-4o", "gpt-4o-mini"]
+        candidate_models = [
+            self.model,
+            "llama-3.3-70b-versatile",
+            "openai/gpt-oss-120b",
+            "llama-3.1-8b-instant",
+            "openai/gpt-oss-20b",
+            "qwen/qwen3.8-27b",
+            "mixtral-8x7b-32768",
+            "gpt-4o",
+            "gpt-4o-mini"
+        ]
         candidate_models = list(dict.fromkeys(candidate_models))
 
         timeout = aiohttp.ClientTimeout(total=settings.REQUEST_TIMEOUT_SECONDS)

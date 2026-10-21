@@ -23,11 +23,21 @@ class ThrottlingMiddleware(BaseMiddleware):
     ) -> Any:
         user_id = None
         if isinstance(event, Message) and event.from_user:
-            # If in group, only throttle if it's a command or mention/reply
+            # Ignore messages sent by other bots
+            if event.from_user.is_bot:
+                return
+
+            # If in group, only throttle if it's a command or mention/reply to THIS bot
             if event.chat.type in ("group", "supergroup"):
                 is_command = (event.text or "").startswith("/")
-                is_reply = event.reply_to_message and event.reply_to_message.from_user and event.reply_to_message.from_user.is_bot
-                is_tag = "@" in (event.text or "")
+                bot_id = event.bot.id if event.bot else None
+                bot_username = settings.BOT_USERNAME.lstrip("@").lower()
+                is_tag = f"@{bot_username}" in (event.text or "").lower()
+                is_reply = False
+                if event.reply_to_message and event.reply_to_message.from_user and bot_id:
+                    if event.reply_to_message.from_user.id == bot_id:
+                        is_reply = True
+
                 if not (is_command or is_reply or is_tag):
                     # Passive message, do not rate-limit
                     return await handler(event, data)

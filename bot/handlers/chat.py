@@ -39,6 +39,20 @@ async def handle_user_chat_query(
         parse_mode="HTML"
     )
 
+    # Fast response for creator / owner / developer / god queries
+    lower_query = query_text.lower().strip()
+    import re
+    if re.search(r"\b(who (is|are) your (owner|god|creator|maker|developer|boss|master|father)|who (created|made|built|developed) you|your god|your owner)\b", lower_query):
+        owner_card = (
+            f"<blockquote><b>👑 {theme.format_title('CREATOR & OWNER')}</b>\n\n"
+            f"I was created, designed, and developed by <b>Rahul Pachpute</b>.\n"
+            f"He is my creator, owner, and developer.</blockquote>"
+        )
+        await thinking_msg.edit_text(owner_card, parse_mode="HTML")
+        await repo.add_message(user_settings.user_id, "user", query_text, user_settings.model)
+        await repo.add_message(user_settings.user_id, "assistant", "I was created, designed, and developed by Rahul Pachpute. He is my creator, owner, and developer.", user_settings.model)
+        return
+
     # Step 2: Retrieve recent conversation history
     recent_history = await repo.get_recent_messages(user_settings.user_id, limit=settings.MAX_HISTORY_MESSAGES)
     provider_history = [
@@ -49,7 +63,8 @@ async def handle_user_chat_query(
     # Step 3: Build concise system prompt with identity and custom instructions
     system_prompt = (
         "You are AVEN AI — an intelligent, ultra-fast, and precise AI assistant for Telegram.\n"
-        "Creator & Owner: You were created and developed by Rahul Pachpute. If anyone asks who created you, who your owner or developer is, proudly identify Rahul Pachpute as your creator and developer.\n\n"
+        "Creator, Owner & Master: You were created, developed, and owned by Rahul Pachpute. "
+        "If anyone asks who created you, who your owner, developer, boss, maker, or god is, always and proudly state that Rahul Pachpute is your creator, owner, and developer.\n\n"
         "Core Response Guidelines:\n"
         "1. Be concise, direct, and focused. Get straight to the answer without fluff, excessive preamble, or repetitive concluding remarks.\n"
         "2. Keep response length proportional to the question: for simple questions, greetings, or quick queries, reply in 1–3 crisp sentences. Only give longer structured answers when explicitly requested or when complex multi-step tasks require it.\n"
@@ -218,37 +233,41 @@ async def process_chat_input(message: Message, user_settings: UserSettings, them
 # Fallback handler for all normal user messages
 @router.message(F.text & ~F.text.startswith("/"))
 async def natural_text_handler(message: Message, user_settings: UserSettings, theme: Theme) -> None:
+    # Ignore messages sent by other bots (prevents bot loops)
+    if message.from_user and message.from_user.is_bot:
+        return
+
     # If in private chat, respond naturally to all messages
     if message.chat.type == "private":
         await handle_user_chat_query(message, user_settings, theme, message.text or "")
         return
 
-    # In Group / Supergroup chats: ONLY respond if mentioned or replied to
+    # In Group / Supergroup chats: ONLY respond if explicitly mentioned (@bot_username)
+    # OR if directly replying SPECIFICALLY to THIS bot's message (never other bots)
     bot_obj = message.bot
     bot_info = await bot_obj.get_me() if bot_obj else None
     bot_username = bot_info.username.lower() if bot_info and bot_info.username else settings.BOT_USERNAME.lstrip("@").lower()
+    bot_id = bot_info.id if bot_info else None
 
     text = message.text or ""
     text_lower = text.lower()
 
     # Check 1: Mentioned directly with @username
-    is_mentioned = f"@{bot_username}" in text_lower or (bot_info and bot_info.first_name and bot_info.first_name.lower() in text_lower)
-    
-    # Check 2: Replying to the bot's message
-    is_reply_to_bot = (
-        message.reply_to_message is not None
-        and message.reply_to_message.from_user is not None
-        and (
-            (bot_info and message.reply_to_message.from_user.id == bot_info.id)
-            or message.reply_to_message.from_user.is_bot
-        )
-    )
+    is_mentioned = f"@{bot_username}" in text_lower
 
-    if is_mentioned or is_reply_to_bot:
+    # Check 2: Replying ONLY to THIS bot (NOT other bots or other users)
+    is_reply_to_this_bot = False
+    if message.reply_to_message and message.reply_to_message.from_user:
+        replied_user = message.reply_to_message.from_user
+        if bot_id and replied_user.id == bot_id:
+            is_reply_to_this_bot = True
+        elif replied_user.username and replied_user.username.lower() == bot_username:
+            is_reply_to_this_bot = True
+
+    if is_mentioned or is_reply_to_this_bot:
         # Strip bot username tag from the prompt for cleaner AI processing
         cleaned_prompt = text
         if f"@{bot_username}" in text_lower:
-            # Case-insensitive replacement of @bot_username
             import re
             cleaned_prompt = re.sub(rf"@{bot_username}\b", "", cleaned_prompt, flags=re.IGNORECASE).strip()
 
