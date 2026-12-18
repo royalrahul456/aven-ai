@@ -74,6 +74,7 @@ async def start_health_server(port: int) -> web.AppRunner:
     app = web.Application()
     app.router.add_get("/", health_handler)
     app.router.add_get("/health", health_handler)
+    app.router.add_get("/ping", health_handler)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, host="0.0.0.0", port=port)
@@ -83,27 +84,33 @@ async def start_health_server(port: int) -> web.AppRunner:
 
 
 async def keep_awake_pinger() -> None:
-    """Periodically pings the Render public URL to prevent free tier from sleeping (15-min limit)."""
+    """Periodically pings the Render public URL every 4 minutes to help prevent 15-min sleep."""
     target_url = os.getenv("RENDER_EXTERNAL_URL") or os.getenv("PING_URL")
     if not target_url:
-        logger.info("ℹ️ To enable built-in keep-awake on Render, set RENDER_EXTERNAL_URL in your environment variables.")
+        logger.warning(
+            "ℹ️ RENDER_EXTERNAL_URL / PING_URL not set. Built-in pinger disabled — "
+            "use an external pinger (UptimeRobot / cron-job.org) on /health every 5 mins to prevent Render 15-min sleep."
+        )
         return
 
     target_health = target_url.rstrip("/") + "/health"
-    logger.info(f"🔄 Keep-Awake Pinger active for {target_health} (pinging every 10 minutes).")
+    logger.info(f"🔄 Keep-Awake Pinger active for {target_health} (pinging every 4 minutes).")
 
     # Initial delay before starting pings
-    await asyncio.sleep(60)
+    await asyncio.sleep(30)
     while True:
+        ping_ok = False
         try:
             timeout = aiohttp.ClientTimeout(total=15)
             async with aiohttp.ClientSession(timeout=timeout) as session:
                 async with session.get(target_health) as resp:
                     logger.info(f"💓 Keep-awake ping sent to {target_health} (HTTP {resp.status})")
+                    ping_ok = resp.status == 200
         except Exception as e:
             logger.warning(f"Keep-awake ping failed: {e}")
-        # Ping every 10 minutes (600 seconds)
-        await asyncio.sleep(600)
+
+        # Ping every 4 minutes (240s), or retry in 30s if a ping failed
+        await asyncio.sleep(240 if ping_ok else 30)
 
 
 async def main() -> None:
@@ -114,16 +121,16 @@ async def main() -> None:
         print("\n[!] ERROR: TELEGRAM_BOT_TOKEN is missing from .env\n")
         return
 
-    # 1. Initialize Database (Supabase PostgreSQL / SQLite)
-    await db_manager.initialize()
-
-    # 2. Start Health Check Server for Render (if PORT is set or default 8080)
+    # 1. Start Health Check Server FIRST so Render immediately sees the open port
     port = int(os.getenv("PORT", str(settings.PORT)))
     runner: web.AppRunner | None = None
     try:
         runner = await start_health_server(port)
     except Exception as e:
         logger.warning(f"Health server could not bind to port {port}: {e}. Continuing in polling-only mode.")
+
+    # 2. Initialize Database (Supabase PostgreSQL / SQLite)
+    await db_manager.initialize()
 
     # 3. Start Keep-Awake Background Task
     pinger_task = asyncio.create_task(keep_awake_pinger())
