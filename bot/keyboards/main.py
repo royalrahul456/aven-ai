@@ -13,6 +13,7 @@ def get_start_keyboard(theme_id: str = "aven") -> InlineKeyboardMarkup:
         [button("▧  Create image", "image"), button("〈/〉 Code", "code")],
         [InlineKeyboardButton(text=label, callback_data="desk:" + action)
          for label, action in [("\u25eb Chats", "chats"), ("\u2605 Saved", "saved"), ("Style", "style")]],
+        [button("\u2726  Studio   \u00b7   Study, media & tools", "studio")],
         [button("Models", "models"), button("Settings", "settings"), button("Help", "help")],
     ])
 
@@ -58,10 +59,14 @@ def get_help_keyboard() -> InlineKeyboardMarkup:
     )
 
 
-def get_response_action_keyboard() -> InlineKeyboardMarkup:
+def get_response_action_keyboard(retry=False) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text=label, callback_data=f"refine:{key}")
         for key, label in [("short", "Shorter"), ("simple", "Simplify"), ("more", "Go deeper")]
+    ], [
+        InlineKeyboardButton(text="PDF", callback_data="studio:pdf"),
+        InlineKeyboardButton(text="Listen", callback_data="studio:listen"),
+        *([InlineKeyboardButton(text="Retry", callback_data="studio:retry")] if retry else []),
     ], [
         InlineKeyboardButton(text="\u2606 Save", callback_data="desk:save"),
         InlineKeyboardButton(text="\uff0b New chat", callback_data="desk:new"),

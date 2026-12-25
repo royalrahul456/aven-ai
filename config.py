@@ -37,6 +37,12 @@ class Settings(BaseSettings):
     # Telegram
     TELEGRAM_BOT_TOKEN: str = ""
 
+    ADMIN_IDS: str = ""
+    MINI_APP_URL: str = ""
+    GEMINI_IMAGE_MODEL: str = "gemini-3.1-flash-image"
+    GEMINI_VOICE_MODEL: str = "gemini-3.8-flash-tts"
+    STREAM_REPLIES: bool = True
+
     # Provider Keys
     GEMINI_API_KEY: Optional[str] = None
     ANTHROPIC_API_KEY: Optional[str] = None

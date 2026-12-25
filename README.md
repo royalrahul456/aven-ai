@@ -1,5 +1,36 @@
 # ⚡ AVEN AI — Premium Telegram AI Platform
 
+## Aven Studio
+
+Start with /studio in a private Telegram chat. The existing text chat, model selection and /math work independently of the Mini App.
+
+| Try this | Result |
+| --- | --- |
+| /exam Types of beams | AI revision notes as an A4 PDF |
+| /pdf as a reply | Local PDF of the selected text |
+| /quiz Trigonometry | Telegram quiz polls |
+| /cards Newton's laws | Flashcards with tap-to-reveal answers |
+| /graph x^2 - 4 | Linear or quadratic plot on [-5, 5] |
+| /diagram Water -> Steam -> Rain | Two to eight short ASCII labels on a flow diagram |
+| /remember Prefer examples in Hinglish | A note shared across private chat threads |
+| /memory and /forget 1 | Inspect up to ten notes and clear a numbered slot |
+| /speak with text or as a reply | AI speech for up to 1,500 characters |
+| /edit Change the sky to sunset | Use as a photo caption or reply to a photo |
+| /app | Open the five study tools in a Telegram Mini App |
+| /admin | Aggregate requests, users and reported tokens by feature |
+
+### Running the new features
+
+- Install the updated requirements before restarting the bot. The database startup scripts add personal_memory on SQLite and PostgreSQL. Use persistent storage for saved chats and notes.
+- Set ADMIN_IDS to comma-separated numeric Telegram user IDs. Empty disables the dashboard. Usage is recorded by feature. Token counts may be absent from streaming or media responses and are not billing totals.
+- The current HTTP server serves studio.html at /app. Set MINI_APP_URL to the full public HTTPS URL including /app. On Render the bot also recognizes RENDER_EXTERNAL_URL automatically. Launch through the keyboard offered by /app. The static page holds no bot credentials.
+- For media, configure GEMINI_API_KEY and models your account can use in GEMINI_MODEL, GEMINI_IMAGE_MODEL and GEMINI_VOICE_MODEL. The latter two require image editing and speech output respectively. Calls may incur provider charges. If OGG encoding is unavailable the voice is returned as a WAV attachment.
+- Private photos, documents and voice notes are submitted to Gemini automatically. Add a caption to ask a specific question. Supported inputs include photos, PDFs, DOCX text, Markdown, CSV, UTF-8 text and Telegram voice notes. The limit is 7 MB per file, two minutes for voice and 80,000 characters for extracted text. DOCX embedded images are skipped. Uploads are processed in memory. Voice transcripts enter private chat history and the selected chat model receives the transcript. Speech sends the text being read to Gemini. Avoid sending sensitive material.
+- Saved notes are included in private chat model requests. Removing a note does not erase previous chat messages. Retry sends the original standalone text question to the chosen provider without changing your default model. It needs the original Telegram reply context. Use Listen or PDF for individual standard-length replies.
+- STREAM_REPLIES enables partial responses for OpenAI-compatible chat completions, including eligible Auto routes. Fast responses may finish before the first preview. Set it to false for endpoints without streaming support.
+- Run python -m unittest discover for offline checks. The separate test_aven.py script writes test records, so use an isolated SQLite path and disable both remote database URLs for that script.
+
+
 **Telegram Bot:** `@AvenAi_Bot`  
 **Version:** `1.1.0`
 

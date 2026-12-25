@@ -69,3 +69,10 @@ CREATE TABLE IF NOT EXISTS saved_answers (
 
 CREATE INDEX IF NOT EXISTS idx_chat_history ON messages(user_id, conversation_id, id);
 CREATE INDEX IF NOT EXISTS idx_chat_list ON conversations(user_id, updated_at);
+
+CREATE TABLE IF NOT EXISTS personal_memory (
+    user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    slot INTEGER NOT NULL CHECK (slot BETWEEN 1 AND 10),
+    note TEXT NOT NULL,
+    PRIMARY KEY(user_id, slot)
+);

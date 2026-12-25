@@ -130,6 +130,28 @@ class Repository:
         await self.db.execute("UPDATE chat_preferences SET reply_style = 'auto' WHERE user_id = ?", user_id)
         return await self.get_or_create_user(user_id)
 
+    async def memories(self, uid):
+        return await self.db.fetch(
+            "SELECT slot, note FROM personal_memory WHERE user_id = ? ORDER BY slot", uid)
+
+    async def remember(self, uid, note):
+        notes = await self.memories(uid)
+        used = {row["slot"] for row in notes}
+        slot = next((i for i in range(1, 11) if i not in used), None)
+        if slot:
+            await self.db.execute(
+                "INSERT INTO personal_memory(user_id, slot, note) VALUES (?, ?, ?)", uid, slot, note)
+        return slot
+
+    async def forget(self, uid, slot):
+        await self.db.execute("DELETE FROM personal_memory WHERE user_id = ? AND slot = ?", uid, slot)
+
+    async def usage_summary(self):
+        return await self.db.fetch(
+            """SELECT request_type, COUNT(*) AS requests, COUNT(DISTINCT user_id) AS people,
+               SUM(prompt_tokens + completion_tokens) AS tokens FROM usage_stats
+               GROUP BY request_type ORDER BY requests DESC LIMIT 20""")
+
     async def chat_preferences(self, uid: int) -> dict:
         return await self.db.fetchrow(
             "SELECT active_chat, reply_style FROM chat_preferences WHERE user_id = ?", uid

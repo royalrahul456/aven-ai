@@ -70,7 +70,9 @@ def build_full_help(theme: Theme) -> str:
     return (
         f"<blockquote><b>{theme.header_prefix} {brand}</b>\n\n"
         f"<b>🚀 {to_sans_bold('CORE')}</b>\n"
-        f"{b} <code>/new</code>  /chats  /saved  /style  /export  (private)\n"
+        f"{b} /studio  /app  /exam  /quiz  /cards  /graph  /diagram\n"
+        f"{b} /pdf  /edit  /speak  /memory  /remember  /forget\n"
+        f"{b} /new  /chats  /saved  /style  /export  (private)\n"
         f"{b} <code>/start</code> • <code>/chat</code> • <code>/ask</code> • <code>/image</code> • <code>/models</code>\n\n"
         f"<b>🧠 {to_sans_bold('REASONING & ART')}</b>\n"
         f"{b} <code>/math</code> • <code>/think</code> • <code>/explain</code>\n"

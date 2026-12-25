@@ -1,4 +1,5 @@
 """AVEN AI — Production Telegram Bot Entrypoint with Render HTTP Health Server, Keep-Awake Pinger & Supabase Support."""
+from pathlib import Path
 import asyncio
 import os
 import sys
@@ -22,6 +23,19 @@ async def setup_bot_commands(bot: Bot) -> None:
     """Registers official command menu with Telegram Bot API."""
     commands = [
         BotCommand(command="start", description="Start AVEN AI"),
+        BotCommand(command="studio", description="Open Aven Studio"),
+        BotCommand(command="app", description="Launch the study Mini App"),
+        BotCommand(command="exam", description="Make exam notes as a PDF"),
+        BotCommand(command="pdf", description="Turn text or a reply into a PDF"),
+        BotCommand(command="quiz", description="Create a practice quiz"),
+        BotCommand(command="cards", description="Create flashcards"),
+        BotCommand(command="graph", description="Plot a line or quadratic"),
+        BotCommand(command="diagram", description="Draw a flow diagram"),
+        BotCommand(command="edit", description="Edit a photo with Gemini"),
+        BotCommand(command="speak", description="Read text aloud with Gemini"),
+        BotCommand(command="memory", description="View your saved personal notes"),
+        BotCommand(command="remember", description="Remember a preference across chats"),
+        BotCommand(command="forget", description="Remove a saved memory by number"),
         BotCommand(command="new", description="Start a fresh chat with an optional title"),
         BotCommand(command="chats", description="Switch conversations"),
         BotCommand(command="saved", description="Read bookmarked answers"),
@@ -75,9 +89,14 @@ async def health_handler(request: web.Request) -> web.Response:
     })
 
 
+async def studio_page(request: web.Request) -> web.FileResponse:
+    return web.FileResponse(Path(__file__).with_name("studio.html"))
+
+
 async def start_health_server(port: int) -> web.AppRunner:
     """Starts a minimal asynchronous health check server on the specified port."""
     app = web.Application()
+    app.router.add_get("/app", studio_page)
     app.router.add_get("/", health_handler)
     app.router.add_get("/health", health_handler)
     app.router.add_get("/ping", health_handler)

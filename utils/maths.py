@@ -4,7 +4,7 @@ from fractions import Fraction
 from math import isqrt
 import re
 
-from providers.base import ProviderResponse
+
 
 MATH_GUIDE = """
 Act as a maths tutor. Follow the requested language and answer length. For a worked
@@ -150,6 +150,7 @@ def calculate(text: str) -> str | None:
 
 async def maths_or_model(registry, *, force=False, explain=False, **request):
     prompt = request["prompt"]
+    from providers.base import ProviderResponse
     result = calculate(prompt)
     if result and not explain:
         return ProviderResponse(result, "Aven Maths", "calculator")

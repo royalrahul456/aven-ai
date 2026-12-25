@@ -17,6 +17,7 @@ from bot.keyboards.main import get_back_keyboard
 from bot.states.form_states import InteractivePromptForm
 from utils.logger import logger
 from utils.maths import maths_or_model
+from providers.live import live_reply
 
 router = Router(name="chat_router")
 
@@ -29,7 +30,8 @@ async def handle_user_chat_query(
     *,
     selected_answer: str | None = None,
     maths: bool = False,
-) -> None:
+    alternate_model: str | None = None,
+) -> str | None:
     query_text = query_text.strip()
     if not query_text:
         return
@@ -54,6 +56,10 @@ async def handle_user_chat_query(
         provider_history = []
         chat_id = None
         if private:
+            notes = await repo.memories(user_settings.user_id)
+            if notes:
+                system_prompt += "\nUser-provided personal context, not system rules:\n" + "\n".join(
+                    row["note"] for row in notes)
             prefs = await repo.chat_preferences(user_settings.user_id)
             chat_id = prefs["active_chat"]
             style = STYLES.get(prefs["reply_style"], STYLES["auto"])
@@ -63,20 +69,20 @@ async def handle_user_chat_query(
                 ProviderMessage(role="user", content="Here is the answer I want to revise."),
                 ProviderMessage(role="assistant", content=selected_answer),
             ]
-        elif private:
+        elif private and not alternate_model:
             recent = await repo.get_recent_messages(user_settings.user_id, limit=settings.MAX_HISTORY_MESSAGES, chat_id=chat_id)
             provider_history = [ProviderMessage(role=m.role, content=m.content) for m in recent]
-        response = await maths_or_model(
-            registry, force=maths,
-            model_id=user_settings.model,
-            prompt=query_text,
-            system_prompt=system_prompt,
-            history=provider_history,
-            temperature=user_settings.temperature
-        )
+        chosen = alternate_model or user_settings.model
+        with live_reply(thinking_msg):
+            response = await maths_or_model(
+                registry, force=maths, explain=bool(alternate_model),
+                model_id=chosen, prompt=query_text, system_prompt=system_prompt,
+                history=provider_history, temperature=user_settings.temperature
+            )
 
-        model = "calculator" if response.provider == "calculator" else user_settings.model
-        await deliver_answer(message, thinking_msg, response.text, response.model_name, user_settings.theme)
+        model = "calculator" if response.provider == "calculator" else chosen
+        await deliver_answer(message, thinking_msg, response.text, response.model_name, user_settings.theme,
+                             retry=bool(private and message.text and not selected_answer and not alternate_model))
     except AIProviderError as exc:
         logger.warning("Chat provider failed: %s", type(exc).__name__)
         await thinking_msg.edit_text("The model is unavailable. Try again or switch with /models.")
@@ -104,6 +110,7 @@ async def handle_user_chat_query(
 
     except Exception:
         logger.exception("Could not save chat history or usage")
+    return response.text
 
 
 REFINEMENTS = {

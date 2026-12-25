@@ -62,6 +62,7 @@ class WorkspaceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_style_and_context(self):
         r = self.repo
+        await r.remember(7, "private memory")
         await r.set_style(7, "tutor")
         active = await r.create_chat(7, "Lesson")
         await r.save_turn(7, active, "Question", "Answer", "auto")
@@ -70,10 +71,12 @@ class WorkspaceTests(unittest.IsolatedAsyncioTestCase):
         response = SimpleNamespace(provider="mock", text="Result", model_name="Auto", prompt_tokens=1, completion_tokens=1)
         with patch("bot.handlers.chat.repo", r), patch("bot.handlers.chat.registry.execute_query", return_value=response) as query:
             await handle_user_chat_query(msg, self.user, THEMES["aven"], "Continue")
+            self.assertIn("private memory", query.call_args.kwargs["system_prompt"])
             self.assertIn("practice question", query.call_args.kwargs["system_prompt"])
             self.assertEqual(query.call_args.kwargs["history"][-1].content, "Answer")
             self.assertEqual(len(await r.get_recent_messages(7, chat_id=active)), 4)
             msg.chat.type = "group"
             await handle_user_chat_query(msg, self.user, THEMES["aven"], "Group")
             self.assertEqual(query.call_args.kwargs["history"], [])
+            self.assertNotIn("private memory", query.call_args.kwargs["system_prompt"])
             self.assertNotIn("practice question", query.call_args.kwargs["system_prompt"])

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Aven Studio</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b101a;color:#f2f5fa;font:15px/1.45 system-ui,sans-serif}
+main{max-width:580px;margin:auto;padding:26px 19px calc(24px + env(safe-area-inset-bottom))}
+header,button,.row{display:flex;align-items:center;gap:10px}
+header{font-weight:750;letter-spacing:.16em;font-size:13px}
+.mark{background:#9ff4db;color:#101b25;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;font-size:19px;letter-spacing:0}
+header span:last-child{margin-left:auto;color:#9aaac4;font-size:10px}
+h1{font-size:32px;letter-spacing:-1.3px;line-height:1.1;margin:30px 0 8px}
+p{color:#a6b4c9;margin:0 0 20px}
+#tools{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+button,textarea{font:inherit;color:inherit;border:1px solid #2a3546;background:#151f2f;border-radius:15px}
+button{cursor:pointer;padding:14px;text-align:left;font-weight:600;font-size:14px;min-height:56px}
+button span{color:#99f4dc;font-size:20px;line-height:1}
+button[aria-pressed=true]{background:#163832;border-color:#7ee4c8}
+#tools button:first-child{grid-column:span 2;position:relative;overflow:hidden}
+#tools button:first-child:after{content:"A4";margin-left:auto;font-size:11px;letter-spacing:.12em;color:#aad7d1}
+.row{justify-content:space-between;margin:24px 0 8px;font-weight:600}
+#count{font-size:12px;color:#98abc6}
+textarea{display:block;width:100%;padding:14px;resize:vertical;min-height:112px;background:#101725;font-size:16px}
+textarea:focus,button:focus-visible{outline:2px solid #99f4dc;outline-offset:2px}
+#example{font-size:13px;color:#9fe8d3;background:transparent;border:none;padding:9px 0;min-height:38px;font-weight:500}
+#go{justify-content:center;width:100%;background:#9ff4db;color:#0c2121;font-size:16px;margin:12px 0;border:0}
+#go:disabled{opacity:.5}
+#note{text-align:center;font-size:13px}
+</style>
+</head>
+<body><main>
+<header><span class="mark">✦</span>AVEN <span>STUDIO / 01</span></header>
+<h1>What are you studying?</h1>
+<p>Choose a tool, then add a topic or your notes.</p>
+<div id="tools" role="group" aria-label="Study tools"></div>
+<div class="row"><label for="topic" id="label">Topic</label><span id="count"></span></div>
+<textarea id="topic" maxlength="950" rows="4"></textarea>
+<button id="example"></button>
+<button id="go"></button>
+<p id="note" role="status">Your result will appear in this Telegram chat.</p>
+</main>
+<script>
+const tg=window.Telegram?.WebApp;
+const el=id=>document.getElementById(id);
+const options=[
+ ['exam','▤','Exam PDF','Types of beams with examples','Topic or notes'],
+ ['quiz','◎','Quiz','Newton’s laws of motion','Quiz topic'],
+ ['cards','▱','Flashcards','Cell structure and functions','Topic or notes'],
+ ['graph','∿','Graph','x^2 - 4','Line or quadratic in x'],
+ ['diagram','⇢','Flow diagram','Water -> Steam -> Rain','Steps separated by ->']
+];
+let tool;
+const field=el('topic');
+function update(){
+ el('count').textContent=field.value.length+' / 950';
+ el('go').disabled=!field.value.trim();
+}
+for(const [id,icon,name,sample,label] of options){
+ const b=document.createElement('button');
+ const sym=document.createElement('span');sym.textContent=icon;
+ b.append(sym,name);
+ b.onclick=()=>{
+   tool=id;
+   for(const item of el('tools').children) item.setAttribute('aria-pressed',String(item===b));
+   el('label').textContent=label;field.placeholder=sample;
+   el('example').textContent='Try “'+sample+'”';
+   el('example').onclick=()=>{field.value=sample;update();field.focus()};
+   el('go').textContent='Create '+name+'  →';update();
+ };
+ el('tools').append(b);
+}
+el('tools').firstChild.click();
+field.oninput=update;
+el('go').onclick=()=>{
+ const topic=field.value.trim();
+ const payload=JSON.stringify({tool,topic});
+ if(new TextEncoder().encode(payload).length>4000){el('note').textContent='Shorten the text slightly and try again.';return}
+ if(!tg || tg.platform==='unknown'){el('note').textContent='Open /app in Telegram or send /'+tool+' '+topic;return}
+ tg.sendData(payload);
+};
+tg?.ready();tg?.expand();
+</script>
+</body></html>

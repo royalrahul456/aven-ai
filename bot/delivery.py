@@ -6,7 +6,7 @@ from utils.formatting import format_aven_response_card, escape_html
 
 
 async def deliver_answer(message: Message, status: Message, body: str,
-                         model: str, theme_id: str) -> None:
+                         model: str, theme_id: str, *, retry=False) -> None:
     if not body.strip():
         await status.edit_text("No text came back. Try rephrasing or choose another model with /models.")
         return
@@ -25,7 +25,7 @@ async def deliver_answer(message: Message, status: Message, body: str,
         )
         return
 
-    keyboard = get_response_action_keyboard() if message.chat.type == "private" else None
+    keyboard = get_response_action_keyboard(retry) if message.chat.type == "private" else None
     try:
         await status.edit_text(card, parse_mode="HTML", disable_web_page_preview=True,
                                reply_markup=keyboard)

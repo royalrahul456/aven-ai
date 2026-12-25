@@ -17,6 +17,7 @@ from providers.base import (
     AIProviderError
 )
 from utils.logger import logger
+from providers.live import preview, completion_data
 
 
 class OpenAICompatibleProvider(AIProvider):
@@ -79,9 +80,14 @@ class OpenAICompatibleProvider(AIProvider):
         timeout = aiohttp.ClientTimeout(total=settings.REQUEST_TIMEOUT_SECONDS)
         last_error_text = ""
 
-        for model_candidate in candidate_models:
+        stream = bool(preview.get())
+        attempts = [(model, stream) for model in candidate_models]
+        if stream:
+            attempts.insert(1, (candidate_models[0], False))
+        for model_candidate, use_stream in attempts:
             payload = {
                 "model": model_candidate,
+                "stream": use_stream,
                 "messages": messages,
                 "temperature": temperature,
                 "max_tokens": max_tokens
@@ -90,7 +96,7 @@ class OpenAICompatibleProvider(AIProvider):
                 async with aiohttp.ClientSession(timeout=timeout) as session:
                     async with session.post(endpoint, json=payload, headers=headers) as response:
                         if response.status == 200:
-                            data = await response.json()
+                            data = await completion_data(response)
                             try:
                                 choice = data["choices"][0]
                                 text = choice["message"]["content"]
