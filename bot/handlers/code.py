@@ -3,13 +3,12 @@ from __future__ import annotations
 
 from aiogram import Router, F
 from aiogram.filters import Command
-from aiogram.types import Message, CallbackQuery, BufferedInputFile
+from aiogram.types import Message, CallbackQuery
 from aiogram.fsm.context import FSMContext
 from database.repository import repo, UserSettings
 from providers.registry import registry
-from utils.formatting import markdown_to_telegram_html, format_aven_response_card
-from utils.splitter import prepare_response_delivery
-from bot.keyboards.main import get_back_keyboard, get_response_action_keyboard
+from bot.delivery import deliver_answer
+from bot.keyboards.main import get_back_keyboard
 from bot.keyboards.tools import get_code_lang_keyboard
 from bot.states.form_states import CodeConvertForm, InteractivePromptForm
 
@@ -25,13 +24,9 @@ async def run_code_task(
     task_name: str = "code"
 ) -> None:
     """Helper to run code tasks with code-specific system prompting and formatting."""
-    title = theme.format_title("AVEN")
-    thinking_msg = await message.reply(
-        f"<blockquote><b>{theme.code_emoji} {title} is synthesizing code...</b></blockquote>",
-        parse_mode="HTML"
-    )
+    thinking_msg = await message.reply(f"{theme.header_prefix} Writing code…")
 
-    if user_settings.custom_instructions:
+    if message.chat.type == "private" and user_settings.custom_instructions:
         system_prompt = f"{system_prompt}\n\nUser Custom Instructions:\n{user_settings.custom_instructions}"
 
     # Auto or user's selected model
@@ -45,25 +40,7 @@ async def run_code_task(
             temperature=min(user_settings.temperature, 0.3)  # Lower temperature for coding accuracy
         )
 
-        full_html = format_aven_response_card(response.text, f"{response.model_name} • Code", user_settings.theme)
-
-        chunks, is_file, file_buffer = prepare_response_delivery(full_html)
-
-        if is_file and file_buffer:
-            file_attachment = BufferedInputFile(file_buffer.getvalue(), filename=f"aven_{task_name}.txt")
-            await message.reply_document(file_attachment, caption=f"💻 {task_name.capitalize()} output")
-
-        for i, chunk in enumerate(chunks):
-            if i == 0:
-                try:
-                    await thinking_msg.edit_text(chunk, parse_mode="HTML", disable_web_page_preview=True)
-                except Exception:
-                    await thinking_msg.edit_text(response.text[:3500], disable_web_page_preview=True)
-            else:
-                try:
-                    await message.reply(chunk, parse_mode="HTML", disable_web_page_preview=True)
-                except Exception:
-                    await message.reply(chunk, disable_web_page_preview=True)
+        await deliver_answer(message, thinking_msg, response.text, f"{response.model_name} · Code", user_settings.theme)
 
         await repo.record_usage(
             user_id=user_settings.user_id,
@@ -74,7 +51,7 @@ async def run_code_task(
         )
 
     except AIProviderError as e:
-        await thinking_msg.edit_text(str(e), parse_mode="HTML")
+        await thinking_msg.edit_text("The model could not finish this request. Try again or switch with /models.")
     except Exception as e:
         await thinking_msg.edit_text(
             "⚠️ <b>Something went wrong</b>\n\nAVEN couldn't process your code request right now. Please try again.",

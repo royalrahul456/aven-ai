@@ -1,6 +1,7 @@
 """Settings, theme switcher, temperature, custom instructions, and reset handlers with stylized typography."""
 from __future__ import annotations
 
+from html import escape
 from aiogram import Router, F
 from aiogram.filters import Command
 from aiogram.types import Message, CallbackQuery
@@ -22,26 +23,28 @@ from bot.states.form_states import InstructionsForm
 router = Router(name="settings_router")
 
 
+
+
 def build_settings_text(user_settings: UserSettings, theme: Theme) -> str:
     meta = MODELS_METADATA.get(user_settings.model)
-    model_name = meta.name if meta else "Aven Auto"
-
-    curr_theme = THEMES.get(user_settings.theme, theme)
-    theme_name = curr_theme.name
-
-    instr = user_settings.custom_instructions
-    instructions_display = (instr[:40] + "..." if len(instr) > 40 else instr) if instr else "Default"
-    
-    b = theme.bullet
-    title = theme.format_title("PREFERENCES DASHBOARD")
-
+    model = meta.name if meta else "Aven Auto"
+    custom = "Personalized" if user_settings.custom_instructions else "Default"
     return (
-        f"<blockquote><b>{theme.header_prefix} {title}</b>\n\n"
-        f"<b>✦ Engine:</b> <code>{model_name}</code>\n"
-        f"<b>✦ Creativity:</b> <code>{user_settings.temperature}</code>\n"
-        f"<b>✦ Visual Theme:</b> <code>{theme_name}</code>\n"
-        f"<b>✦ System Steering:</b> <code>{instructions_display}</code>\n\n"
-        f"<i>Configure your AI experience using the controls below:</i></blockquote>"
+        f"<b>{theme.header_prefix} {theme.format_title('Settings')}</b>\n\n"
+        f"<blockquote>Model    <b>{model}</b>\n"
+        f"Theme    {theme.name}\n"
+        f"Creativity    <code>{user_settings.temperature:g}</code>\n"
+        f"Instructions    {custom}</blockquote>\n"
+        "<i>Use instructions to set your language, tone or answer length.</i>"
+    )
+
+
+def theme_preview(theme: Theme) -> str:
+    return (
+        f"<b>{theme.header_prefix} {theme.format_title('AVEN AI')}</b>   ·   {theme.name}\n\n"
+        f"<blockquote><b>{theme.format_title('Study plan')}</b>\n"
+        f"{theme.bullet} Review one topic\n{theme.bullet} Solve three problems</blockquote>\n"
+        "Choose a theme to update your titles and bullets."
     )
 
 
@@ -65,34 +68,30 @@ async def cb_settings(callback: CallbackQuery, user_settings: UserSettings, them
 @router.message(Command("theme"))
 async def cmd_theme(message: Message, user_settings: UserSettings, theme: Theme) -> None:
     kb = get_theme_keyboard(user_settings.theme)
-    title = theme.format_title("INTERFACE THEMES")
-    await message.reply(f"<blockquote><b>{theme.header_prefix} {title}</b>\n\nSelect a theme style:</blockquote>", parse_mode="HTML", reply_markup=kb)
+    await message.reply(theme_preview(theme), parse_mode="HTML", reply_markup=kb)
 
 
 @router.callback_query(F.data == "nav:theme")
 async def cb_theme(callback: CallbackQuery, user_settings: UserSettings, theme: Theme) -> None:
     kb = get_theme_keyboard(user_settings.theme)
-    title = theme.format_title("INTERFACE THEMES")
     if callback.message:
-        await callback.message.edit_text(f"<blockquote><b>{theme.header_prefix} {title}</b>\n\nSelect a theme style:</blockquote>", parse_mode="HTML", reply_markup=kb)
+        await callback.message.edit_text(theme_preview(theme), parse_mode="HTML", reply_markup=kb)
     await callback.answer()
 
 
 @router.callback_query(F.data.startswith("theme_set:"))
 async def cb_theme_set(callback: CallbackQuery, user_settings: UserSettings) -> None:
     theme_id = callback.data.split(":")[1]
+    if theme_id == user_settings.theme:
+        await callback.answer("Already selected")
+        return
     if theme_id in THEMES:
         await repo.update_user_theme(user_settings.user_id, theme_id)
         user_settings.theme = theme_id
         th = THEMES[theme_id]
         kb = get_theme_keyboard(theme_id)
-        title = th.format_title(f"THEME ACTIVATED: {th.name}")
         if callback.message:
-            await callback.message.edit_text(
-                f"<blockquote><b>{th.header_prefix} {title}</b>\n\nChoose an interface theme:</blockquote>",
-                parse_mode="HTML",
-                reply_markup=kb
-            )
+            await callback.message.edit_text(theme_preview(th), parse_mode="HTML", reply_markup=kb)
         await callback.answer(f"Theme set to {th.name}!")
 
 
@@ -149,7 +148,7 @@ async def cb_temp_set(callback: CallbackQuery, user_settings: UserSettings, them
 @router.message(Command("instructions"))
 async def cmd_instructions(message: Message, user_settings: UserSettings, theme: Theme) -> None:
     has_custom = bool(user_settings.custom_instructions)
-    instr_text = user_settings.custom_instructions if has_custom else "<i>No custom instructions active.</i>"
+    instr_text = escape(user_settings.custom_instructions[:1500]) if has_custom else "<i>No custom instructions active.</i>"
     title = theme.format_title("CUSTOM AI STEERING")
     text = (
         f"<blockquote><b>{theme.header_prefix} {title}</b>\n\n"
@@ -164,7 +163,7 @@ async def cmd_instructions(message: Message, user_settings: UserSettings, theme:
 async def cb_instructions(callback: CallbackQuery, user_settings: UserSettings, theme: Theme, state: FSMContext) -> None:
     await state.clear()
     has_custom = bool(user_settings.custom_instructions)
-    instr_text = user_settings.custom_instructions if has_custom else "<i>No custom instructions active.</i>"
+    instr_text = escape(user_settings.custom_instructions[:1500]) if has_custom else "<i>No custom instructions active.</i>"
     title = theme.format_title("CUSTOM AI STEERING")
     text = (
         f"<blockquote><b>{theme.header_prefix} {title}</b>\n\n"
@@ -205,7 +204,7 @@ async def process_custom_instructions(message: Message, user_settings: UserSetti
     title = theme.format_title("INSTRUCTIONS SAVED")
     await message.reply(
         f"<blockquote><b>{theme.header_prefix} {title}</b>\n\n"
-        f"<code>{new_instructions}</code>\n\n"
+        f"<code>{escape(new_instructions[:1500])}</code>\n\n"
         f"<i>AVEN will use these instructions for all future prompts.</i></blockquote>",
         parse_mode="HTML",
         reply_markup=get_back_keyboard("nav:settings")

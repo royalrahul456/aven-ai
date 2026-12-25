@@ -125,20 +125,6 @@ async def cmd_image(message: Message, user_settings: UserSettings, theme: Theme,
     await execute_image_generation(message, user_settings, theme, args)
 
 
-@router.callback_query(F.data == "nav:image")
-async def cb_image(callback: CallbackQuery, theme: Theme, state: FSMContext) -> None:
-    await state.set_state(InteractivePromptForm.waiting_for_image_input)
-    title = theme.format_title("FLUX.1 IMAGE STUDIO")
-    text = (
-        f"<blockquote><b>🎨 {theme.header_prefix} {title}</b>\n\n"
-        f"Send any prompt to generate high-resolution artwork.\n\n"
-        f"<i>Example: 'A majestic golden eagle soaring above snow mountains at sunset'</i></blockquote>"
-    )
-    if callback.message:
-        await callback.message.edit_text(text, parse_mode="HTML", reply_markup=get_back_keyboard("nav:start"))
-    await callback.answer()
-
-
 @router.callback_query(F.data.startswith("img_act:"))
 async def cb_img_act(callback: CallbackQuery, user_settings: UserSettings, theme: Theme) -> None:
     parts = callback.data.split(":", 2)

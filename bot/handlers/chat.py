@@ -1,19 +1,18 @@
 """Main chat and conversational interaction handlers."""
 from __future__ import annotations
 
-import asyncio
+import re
 from aiogram import Router, F
 from aiogram.filters import Command
-from aiogram.types import Message, CallbackQuery, BufferedInputFile
+from aiogram.types import Message, CallbackQuery
 from aiogram.fsm.context import FSMContext
-from config import settings, MODELS_METADATA
-from database.repository import repo, UserSettings, ChatMessage
+from config import settings
+from database.repository import repo, UserSettings
 from providers.registry import registry
 from providers.base import ProviderMessage, AIProviderError
 from utils.themes import Theme
-from utils.formatting import markdown_to_telegram_html, format_aven_response_card
-from utils.splitter import prepare_response_delivery
-from bot.keyboards.main import get_back_keyboard, get_response_action_keyboard
+from bot.delivery import deliver_answer
+from bot.keyboards.main import get_back_keyboard
 from bot.states.form_states import InteractivePromptForm
 from utils.logger import logger
 
@@ -24,59 +23,40 @@ async def handle_user_chat_query(
     message: Message,
     user_settings: UserSettings,
     theme: Theme,
-    query_text: str
+    query_text: str,
+    *,
+    selected_answer: str | None = None,
 ) -> None:
-    """Core pipeline for multi-turn conversation and query processing."""
-    if not query_text or not query_text.strip():
-        return
-
     query_text = query_text.strip()
-
-    # Step 1: Send thinking message as a direct reply to user's question
-    title = theme.format_title("AVEN")
-    thinking_msg = await message.reply(
-        f"<blockquote><b>{theme.header_prefix} {title} is processing...</b></blockquote>",
-        parse_mode="HTML"
-    )
-
-    # Fast response for creator / owner / developer / god queries
-    lower_query = query_text.lower().strip()
-    import re
-    if re.search(r"\b(who (is|are) your (owner|god|creator|maker|developer|boss|master|father)|who (created|made|built|developed) you|your god|your owner)\b", lower_query):
-        owner_card = (
-            f"<blockquote><b>👑 {theme.format_title('CREATOR & OWNER')}</b>\n\n"
-            f"I was created, designed, and developed by <b>Rahul Pachpute</b>.\n"
-            f"He is my creator, owner, and developer.</blockquote>"
-        )
-        await thinking_msg.edit_text(owner_card, parse_mode="HTML")
-        await repo.add_message(user_settings.user_id, "user", query_text, user_settings.model)
-        await repo.add_message(user_settings.user_id, "assistant", "I was created, designed, and developed by Rahul Pachpute. He is my creator, owner, and developer.", user_settings.model)
+    if not query_text:
         return
 
-    # Step 2: Retrieve recent conversation history
-    recent_history = await repo.get_recent_messages(user_settings.user_id, limit=settings.MAX_HISTORY_MESSAGES)
-    provider_history = [
-        ProviderMessage(role=m.role, content=m.content)
-        for m in recent_history
-    ]
-
-    # Step 3: Build concise system prompt with identity and custom instructions
+    private = message.chat.type == "private"
+    thinking_msg = await message.reply(f"{theme.header_prefix} Thinking\u2026")
     system_prompt = (
-        "You are AVEN AI — an intelligent, ultra-fast, and precise AI assistant for Telegram.\n"
-        "Creator, Owner & Master: You were created, developed, and owned by Rahul Pachpute. "
-        "If anyone asks who created you, who your owner, developer, boss, maker, or god is, always and proudly state that Rahul Pachpute is your creator, owner, and developer.\n\n"
-        "Core Response Guidelines:\n"
-        "1. Be concise, direct, and focused. Get straight to the answer without fluff, excessive preamble, or repetitive concluding remarks.\n"
-        "2. Keep response length proportional to the question: for simple questions, greetings, or quick queries, reply in 1–3 crisp sentences. Only give longer structured answers when explicitly requested or when complex multi-step tasks require it.\n"
-        "3. Format cleanly: use bold for key terms, neat bullet points (•) when listing items, and inline `code` for commands, variables, and technical terms.\n"
-        "4. When writing code, provide minimal, clean, working code blocks with a brief 1-2 sentence explanation."
+        "You are Aven AI, a Telegram assistant created by Rahul Pachpute. "
+        "Mention your creator only if asked. Match the user's language and script, "
+        "including natural Romanized Hinglish when they use it. Follow requested formats. "
+        "Answer directly. For simple requests, keep it short. For harder tasks, explain "
+        "the key steps, check calculations and include a concrete example where useful. "
+        "Use relevant earlier context. Ask one focused question only if an essential detail "
+        "is missing. Be honest about uncertainty. Never invent sources or claim a live "
+        "search you did not perform. Use short Markdown headings, bullets and fenced "
+        "code with language names. Avoid wide tables in mobile chat."
     )
-
-    if user_settings.custom_instructions:
+    if private and user_settings.custom_instructions:
         system_prompt += f"\n\nUser Custom Instructions:\n{user_settings.custom_instructions}"
 
     try:
-        # Step 4: Execute query
+        provider_history = []
+        if selected_answer:
+            provider_history = [
+                ProviderMessage(role="user", content="Here is the answer I want to revise."),
+                ProviderMessage(role="assistant", content=selected_answer),
+            ]
+        elif private:
+            recent = await repo.get_recent_messages(user_settings.user_id, limit=settings.MAX_HISTORY_MESSAGES)
+            provider_history = [ProviderMessage(role=m.role, content=m.content) for m in recent]
         response = await registry.execute_query(
             model_id=user_settings.model,
             prompt=query_text,
@@ -85,32 +65,23 @@ async def handle_user_chat_query(
             temperature=user_settings.temperature
         )
 
-        # Step 5: Format response with styled card
-        full_html = format_aven_response_card(response.text, response.model_name, user_settings.theme)
+        await deliver_answer(message, thinking_msg, response.text, response.model_name, user_settings.theme)
+    except AIProviderError as exc:
+        logger.warning("Chat provider failed: %s", type(exc).__name__)
+        await thinking_msg.edit_text("The model is unavailable. Try again or switch with /models.")
+        return
+    except Exception:
+        logger.exception("Chat request failed")
+        await thinking_msg.edit_text("I couldn't finish that request. Please try again.")
+        return
 
-        # Step 6: Prepare chunks / file delivery
-        chunks, is_file, file_buffer = prepare_response_delivery(full_html)
-
-        if is_file and file_buffer:
-            file_attachment = BufferedInputFile(file_buffer.getvalue(), filename="aven_response.txt")
-            await message.reply_document(file_attachment, caption=f"📄 Full response from {response.model_name}")
-
-        for i, chunk in enumerate(chunks):
-            if i == 0:
-                try:
-                    await thinking_msg.edit_text(chunk, parse_mode="HTML", disable_web_page_preview=True)
-                except Exception as parse_err:
-                    logger.warning(f"HTML parse error in Telegram edit_text: {parse_err}. Falling back to safe text...")
-                    await thinking_msg.edit_text(response.text[:3500], disable_web_page_preview=True)
-            else:
-                try:
-                    await message.reply(chunk, parse_mode="HTML", disable_web_page_preview=True)
-                except Exception:
-                    await message.reply(chunk, disable_web_page_preview=True)
-
-        # Step 7: Persist user and assistant messages in database history
-        await repo.add_message(user_settings.user_id, "user", query_text, user_settings.model)
-        await repo.add_message(user_settings.user_id, "assistant", response.text, user_settings.model)
+    if not response.text.strip():
+        return
+    try:
+        if private:
+            saved_query = query_text if not selected_answer else f"{query_text}\n\n{selected_answer}"
+            await repo.add_message(user_settings.user_id, "user", saved_query, user_settings.model)
+            await repo.add_message(user_settings.user_id, "assistant", response.text, user_settings.model)
 
         # Record usage
         await repo.record_usage(
@@ -121,76 +92,26 @@ async def handle_user_chat_query(
             completion_tokens=response.completion_tokens
         )
 
-    except AIProviderError as e:
-        logger.warning(f"AI Provider error: {e}")
-        await thinking_msg.edit_text(str(e), parse_mode="HTML")
-    except Exception as e:
-        logger.exception(f"Unexpected error in handle_user_chat_query: {e}")
-        await thinking_msg.edit_text(
-            "⚠️ <b>Something went wrong</b>\n\nAVEN couldn't process your request right now.\nPlease try again in a moment.",
-            parse_mode="HTML"
-        )
+    except Exception:
+        logger.exception("Could not save chat history or usage")
 
 
-# --- Interactive Action Bar Callbacks ---
-@router.callback_query(F.data == "ai_act:del")
-async def cb_act_delete(callback: CallbackQuery) -> None:
-    if callback.message:
-        try:
-            await callback.message.delete()
-        except Exception:
-            pass
-    await callback.answer("Message deleted")
+REFINEMENTS = {
+    "short": "Condense this answer to its essential points.",
+    "simple": "Explain this answer in simpler language with one concrete example.",
+    "more": "Expand on this answer with relevant details and a worked example.",
+}
 
 
-@router.callback_query(F.data == "ai_act:regen")
-async def cb_act_regen(callback: CallbackQuery, user_settings: UserSettings, theme: Theme) -> None:
-    if not callback.message:
-        await callback.answer()
+@router.callback_query(F.data.startswith("refine:"))
+async def refine_answer(callback: CallbackQuery, user_settings: UserSettings, theme: Theme) -> None:
+    message = callback.message
+    instruction = REFINEMENTS.get(callback.data.partition(":")[2])
+    if not (instruction and isinstance(message, Message) and message.chat.type == "private" and message.text):
+        await callback.answer("Open the answer in private chat.", show_alert=True)
         return
-
-    # Fetch last user message from history
-    recent = await repo.get_recent_messages(user_settings.user_id, limit=4)
-    last_user_msg = next((m.content for m in reversed(recent) if m.role == "user"), None)
-    
-    if last_user_msg:
-        await callback.answer("🔄 Regenerating response...")
-        await handle_user_chat_query(callback.message, user_settings, theme, last_user_msg)
-    else:
-        await callback.answer("Could not find previous message to regenerate.", show_alert=True)
-
-
-@router.callback_query(F.data == "ai_act:think")
-async def cb_act_think(callback: CallbackQuery, user_settings: UserSettings, theme: Theme) -> None:
-    if not callback.message:
-        await callback.answer()
-        return
-
-    recent = await repo.get_recent_messages(user_settings.user_id, limit=4)
-    last_user_msg = next((m.content for m in reversed(recent) if m.role == "user"), None)
-    
-    if last_user_msg:
-        await callback.answer("🧠 Thinking deeper...")
-        await handle_user_chat_query(callback.message, user_settings, theme, f"Provide concise, deep logical analysis for: {last_user_msg}")
-    else:
-        await callback.answer("Send your question first to think deeper.", show_alert=True)
-
-
-@router.callback_query(F.data == "ai_act:explain")
-async def cb_act_explain(callback: CallbackQuery, user_settings: UserSettings, theme: Theme) -> None:
-    if not callback.message:
-        await callback.answer()
-        return
-
-    recent = await repo.get_recent_messages(user_settings.user_id, limit=4)
-    last_user_msg = next((m.content for m in reversed(recent) if m.role == "user"), None)
-    
-    if last_user_msg:
-        await callback.answer("💡 Explaining simply with examples...")
-        await handle_user_chat_query(callback.message, user_settings, theme, f"Explain this clearly and concisely with a simple example: {last_user_msg}")
-    else:
-        await callback.answer("Send your question first.", show_alert=True)
-
+    await callback.answer()
+    await handle_user_chat_query(message, user_settings, theme, instruction, selected_answer=message.text)
 
 
 @router.message(Command("chat"))
@@ -204,13 +125,31 @@ async def cmd_chat(message: Message, user_settings: UserSettings, theme: Theme, 
     await handle_user_chat_query(message, user_settings, theme, args)
 
 
-@router.callback_query(F.data == "nav:chat")
-async def cb_chat(callback: CallbackQuery, state: FSMContext) -> None:
-    await state.set_state(InteractivePromptForm.waiting_for_chat_input)
-    text = "<blockquote><b>💬 Chat Mode</b>\n\nType and send your message below:</blockquote>"
-    if callback.message:
-        await callback.message.edit_text(text, parse_mode="HTML", reply_markup=get_back_keyboard("nav:start"))
+PROMPTS = {
+    "nav:web": (InteractivePromptForm.waiting_for_web_input, "Search the web",
+                "What would you like to look up?", "Find this month's space launches with sources."),
+    "nav:image": (InteractivePromptForm.waiting_for_image_input, "Create an image",
+                  "Describe the subject, setting and style.", "A tiny glass city inside a raindrop, macro photography."),
+    "nav:chat": (InteractivePromptForm.waiting_for_chat_input, "Ask Aven",
+                 "Send a question or paste a draft.", "Turn these notes into a five-mark answer."),
+    "nav:think": (InteractivePromptForm.waiting_for_think_input, "Think",
+                  "Send a problem, decision or calculation.", "Compare two study plans for a week before exams."),
+    "nav:code": (InteractivePromptForm.waiting_for_code_input, "Code",
+                 "Describe what to build and name the language.", "Write a Python quiz with a score counter."),
+}
+
+
+@router.callback_query(F.data.in_(set(PROMPTS)))
+async def cb_chat(callback: CallbackQuery, state: FSMContext, theme: Theme) -> None:
+    mode, label, hint, example = PROMPTS[callback.data]
     await callback.answer()
+    if isinstance(callback.message, Message):
+        await state.clear()
+        await state.set_state(mode)
+        await callback.message.edit_text(
+            f"<b>{theme.header_prefix} {label}</b>\n\n{hint}\n\n<blockquote>{example}</blockquote>",
+            parse_mode="HTML", reply_markup=get_back_keyboard()
+        )
 
 
 @router.message(Command("ask"))
@@ -268,7 +207,6 @@ async def natural_text_handler(message: Message, user_settings: UserSettings, th
         # Strip bot username tag from the prompt for cleaner AI processing
         cleaned_prompt = text
         if f"@{bot_username}" in text_lower:
-            import re
             cleaned_prompt = re.sub(rf"@{bot_username}\b", "", cleaned_prompt, flags=re.IGNORECASE).strip()
 
         if cleaned_prompt:

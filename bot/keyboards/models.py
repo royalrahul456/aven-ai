@@ -10,9 +10,9 @@ def get_models_keyboard(current_model_id: str) -> InlineKeyboardMarkup:
         meta = MODELS_METADATA.get(m_id)
         if not meta:
             return m_id
-        is_active = (m_id == current_model_id)
-        prefix = "✅ " if is_active else ""
-        return f"{prefix}{meta.display_name}"
+        selected = "✓ " if m_id == current_model_id else ""
+        icon = meta.emoji if registry.is_model_available(m_id) else "🔒"
+        return f"{selected}{icon} {meta.name}"
 
     buttons = [
         [
@@ -49,6 +49,8 @@ def get_model_detail_keyboard(model_id: str, is_active: bool) -> InlineKeyboardM
         else InlineKeyboardButton(text="✅ Select Model", callback_data=f"model_select:{model_id}")
     )
 
+    if not registry.is_model_available(model_id):
+        action_btn = InlineKeyboardButton(text="Needs setup", callback_data="noop")
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [

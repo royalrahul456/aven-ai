@@ -18,34 +18,22 @@ router = Router(name="models_router")
 def build_model_selector_text(current_model_id: str, theme: Theme) -> str:
     meta = MODELS_METADATA.get(current_model_id)
     name = meta.name if meta else "Aven Auto"
-    emoji = meta.emoji if meta else "✨"
-    title = theme.format_title("AI MODEL REGISTRY")
-
     return (
-        f"<blockquote><b>{theme.header_prefix} {title}</b>\n\n"
-        f"<b>✦ Current Engine:</b> {emoji} <code>{name}</code>\n"
-        f"<b>✦ Status:</b> 🟢 Operational\n\n"
-        f"Select a specialized AI model from the options below:</blockquote>"
+        f"<b>{theme.header_prefix} {theme.format_title('Models')}</b>   ·   {name}\n\n"
+        "Choose <b>Aven Auto</b> for everyday tasks or pick a specialist.\n"
+        "<i>Tap a model to see its strengths. A lock means it needs setup.</i>"
     )
 
 
 def build_model_detail_text(model_id: str, is_active: bool, theme: Theme) -> str:
     meta = MODELS_METADATA.get(model_id)
     if not meta:
-        return "⚠️ Unknown model."
-
-    is_available = registry.is_model_available(model_id)
-    status_str = "🟢 Online" if is_available else "🔴 Unavailable (No API Key)"
-    active_badge = "\n<b>✦ Active:</b> ⚡ <i>(Currently Selected)</i>" if is_active else ""
-    title = theme.format_title(meta.name.upper())
-
+        return "Unknown model."
+    status = "Configured" if registry.is_model_available(model_id) else "Needs setup"
+    selected = "   ·   Selected" if is_active else ""
     return (
-        f"<blockquote><b>{meta.emoji} {title}</b>\n\n"
-        f"<b>✦ Provider:</b> <code>{meta.provider}</code>\n"
-        f"<b>✦ Base Architecture:</b> <code>{meta.underlying_model}</code>\n"
-        f"<b>✦ Specialization:</b> {meta.badge}\n"
-        f"<b>✦ Engine Status:</b> {status_str}{active_badge}\n\n"
-        f"<i>{meta.description}</i></blockquote>"
+        f"<b>{meta.emoji} {theme.format_title(meta.name)}</b>   ·   {meta.badge}\n\n"
+        f"{meta.description}\n\n<i>{meta.provider}   ·   {status}{selected}</i>"
     )
 
 
@@ -85,7 +73,7 @@ async def cb_model_select(callback: CallbackQuery, user_settings: UserSettings, 
         return
 
     is_available = registry.is_model_available(model_id)
-    if not is_available and model_id not in ("aven_auto", "aven_web"):
+    if not is_available:
         await callback.answer(
             f"⚠️ {meta.name} is currently unavailable because its API key is not configured.",
             show_alert=True
@@ -115,20 +103,11 @@ async def cb_model_info(callback: CallbackQuery, theme: Theme) -> None:
         await callback.answer("Unknown model", show_alert=True)
         return
 
-    b = theme.bullet
-    title = theme.format_title(f"SPECIFICATION: {meta.name.upper()}")
     info_text = (
-        f"<blockquote><b>{theme.header_prefix} {title}</b>\n\n"
-        f"{b} <b>Model ID:</b> <code>{meta.id}</code>\n"
-        f"{b} <b>Base Engine:</b> <code>{meta.underlying_model}</code>\n"
-        f"{b} <b>Provider:</b> <code>{meta.provider}</code>\n"
-        f"{b} <b>Specialty:</b> {meta.badge}\n"
-        f"{b} <b>Release:</b> <code>{meta.version}</code>\n\n"
-        f"<b>✦ Capabilities:</b>\n"
-        f"{b} Context: 128k - 1M tokens\n"
-        f"{b} High-Performance Reasoning\n"
-        f"{b} Production-grade Code Synthesis\n"
-        f"{b} Sliding-Window Memory</blockquote>"
+        f"<b>{theme.header_prefix} {meta.name}</b>\n\n"
+        f"Provider    {meta.provider}\n"
+        f"Specialty    {meta.badge}\n"
+        f"Model ID    <code>{meta.id}</code>"
     )
 
     if callback.message:

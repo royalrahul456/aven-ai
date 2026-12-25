@@ -4,27 +4,15 @@ from utils.themes import get_theme
 
 
 def get_start_keyboard(theme_id: str = "aven") -> InlineKeyboardMarkup:
-    theme = get_theme(theme_id)
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(text="💬 Chat", callback_data="nav:chat"),
-                InlineKeyboardButton(text="🎨 Image", callback_data="nav:image")
-            ],
-            [
-                InlineKeyboardButton(text="🧠 Think", callback_data="nav:think"),
-                InlineKeyboardButton(text="🌐 Web", callback_data="nav:web")
-            ],
-            [
-                InlineKeyboardButton(text="🤖 Models", callback_data="nav:models"),
-                InlineKeyboardButton(text="⚙️ Settings", callback_data="nav:settings")
-            ],
-            [
-                InlineKeyboardButton(text="🏓 Ping", callback_data="nav:ping"),
-                InlineKeyboardButton(text="❓ Help", callback_data="nav:help")
-            ]
-        ]
-    )
+    def button(label, target, style=None):
+        return InlineKeyboardButton(text=label, callback_data="nav:" + target, style=style)
+
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [button(f"{get_theme(theme_id).header_prefix}  Ask Aven", "chat", "primary")],
+        [button("◇  Think", "think"), button("◎  Search web", "web")],
+        [button("▧  Create image", "image"), button("〈/〉 Code", "code")],
+        [button("Models", "models"), button("Settings", "settings"), button("Help", "help")],
+    ])
 
 
 def get_back_keyboard(target: str = "nav:start") -> InlineKeyboardMarkup:
@@ -69,15 +57,7 @@ def get_help_keyboard() -> InlineKeyboardMarkup:
 
 
 def get_response_action_keyboard() -> InlineKeyboardMarkup:
-    """Action bar attached below AI answers with rich emoji buttons."""
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(text="🔄 Regenerate", callback_data="ai_act:regen"),
-                InlineKeyboardButton(text="🧠 Think", callback_data="ai_act:think"),
-                InlineKeyboardButton(text="💡 Explain", callback_data="ai_act:explain"),
-                InlineKeyboardButton(text="🗑 Delete", callback_data="ai_act:del")
-            ]
-        ]
-    )
-
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=label, callback_data=f"refine:{key}")
+        for key, label in [("short", "Shorter"), ("simple", "Simplify"), ("more", "Go deeper")]
+    ]])
