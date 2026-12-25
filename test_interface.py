@@ -61,7 +61,10 @@ class InterfaceTests(unittest.IsolatedAsyncioTestCase):
             update = Update.model_validate({"update_id": 1, "callback_query": query})
             await dp.feed_update(bot, update, user_settings=self.user, theme=THEMES["aven"])
 
-        with patch.object(bot.session, "make_request", new_callable=AsyncMock) as request:
+        with patch("bot.handlers.workspace.repo", new_callable=AsyncMock) as repo, patch.object(bot.session, "make_request", new_callable=AsyncMock) as request:
+            repo.chat_preferences.return_value = {"active_chat": None, "reply_style": "auto"}
+            repo.list_chats.return_value = []
+            repo.saved_answers.return_value = []
             for row in get_start_keyboard().inline_keyboard:
                 for button in row:
                     key = button.callback_data
@@ -72,6 +75,10 @@ class InterfaceTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(await state.get_state(), PROMPTS[key][0].state)
                     await tap("nav:start")
                     self.assertIsNone(await state.get_state())
+            await tap("desk:save")
+            repo.save_answer.assert_awaited_once_with(7, 42, message["text"], message["text"])
+            await tap("desk:style:tutor")
+            repo.set_style.assert_awaited_once_with(7, "tutor")
             with patch("bot.handlers.chat.handle_user_chat_query", new_callable=AsyncMock) as chat:
                 await tap("refine:simple")
                 self.assertEqual(chat.call_args.kwargs["selected_answer"], message["text"])

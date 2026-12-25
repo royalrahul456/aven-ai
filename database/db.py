@@ -117,6 +117,15 @@ class Database:
                 rows = await cursor.fetchall()
                 return [dict(r) for r in rows]
 
+    async def insert_id(self, query: str, *args) -> int:
+        """Insert one row and return its generated primary key on the same connection."""
+        if self.is_postgres:
+            return await self.fetchval(query + " RETURNING id", *args)
+        async with aiosqlite.connect(self.db_path) as db:
+            cursor = await db.execute(query, args)
+            await db.commit()
+            return cursor.lastrowid
+
     async def fetchval(self, query: str, *args) -> Any:
         """Fetches a single scalar value."""
         if self.is_postgres and self.pool:

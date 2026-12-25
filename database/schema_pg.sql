@@ -50,3 +50,22 @@ CREATE TABLE IF NOT EXISTS usage_stats (
 
 CREATE INDEX IF NOT EXISTS idx_pg_messages_user ON messages(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_pg_usage_user ON usage_stats(user_id, model_used);
+
+
+CREATE TABLE IF NOT EXISTS chat_preferences (
+    user_id BIGINT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+    active_chat BIGINT REFERENCES conversations(id),
+    reply_style TEXT NOT NULL DEFAULT 'auto'
+);
+
+CREATE TABLE IF NOT EXISTS saved_answers (
+    user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    message_id BIGINT NOT NULL,
+    title TEXT NOT NULL,
+    answer_html TEXT NOT NULL,
+    saved_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(user_id, message_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_history ON messages(user_id, conversation_id, id);
+CREATE INDEX IF NOT EXISTS idx_chat_list ON conversations(user_id, updated_at);

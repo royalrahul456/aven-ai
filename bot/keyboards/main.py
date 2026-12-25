@@ -8,9 +8,11 @@ def get_start_keyboard(theme_id: str = "aven") -> InlineKeyboardMarkup:
         return InlineKeyboardButton(text=label, callback_data="nav:" + target, style=style)
 
     return InlineKeyboardMarkup(inline_keyboard=[
-        [button(f"{get_theme(theme_id).header_prefix}  Ask Aven", "chat", "primary")],
+        [button(f"{get_theme(theme_id).header_prefix}  Ask Aven", "chat", "primary"), button("\u2211  Maths", "math", "primary")],
         [button("◇  Think", "think"), button("◎  Search web", "web")],
         [button("▧  Create image", "image"), button("〈/〉 Code", "code")],
+        [InlineKeyboardButton(text=label, callback_data="desk:" + action)
+         for label, action in [("\u25eb Chats", "chats"), ("\u2605 Saved", "saved"), ("Style", "style")]],
         [button("Models", "models"), button("Settings", "settings"), button("Help", "help")],
     ])
 
@@ -60,4 +62,7 @@ def get_response_action_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text=label, callback_data=f"refine:{key}")
         for key, label in [("short", "Shorter"), ("simple", "Simplify"), ("more", "Go deeper")]
+    ], [
+        InlineKeyboardButton(text="\u2606 Save", callback_data="desk:save"),
+        InlineKeyboardButton(text="\uff0b New chat", callback_data="desk:new"),
     ]])

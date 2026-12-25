@@ -22,9 +22,15 @@ async def setup_bot_commands(bot: Bot) -> None:
     """Registers official command menu with Telegram Bot API."""
     commands = [
         BotCommand(command="start", description="Start AVEN AI"),
+        BotCommand(command="new", description="Start a fresh chat with an optional title"),
+        BotCommand(command="chats", description="Switch conversations"),
+        BotCommand(command="saved", description="Read bookmarked answers"),
+        BotCommand(command="style", description="Choose how Aven replies"),
+        BotCommand(command="export", description="Download the active chat as Markdown"),
         BotCommand(command="help", description="Complete command list"),
         BotCommand(command="chat", description="Chat with AVEN"),
         BotCommand(command="ask", description="Ask anything"),
+        BotCommand(command="math", description="Calculate or solve a maths problem"),
         BotCommand(command="think", description="Deep reasoning mode"),
         BotCommand(command="explain", description="Explain a topic"),
         BotCommand(command="summarize", description="Summarize text"),

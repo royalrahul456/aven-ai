@@ -127,7 +127,70 @@ class Repository:
             """,
             settings.DEFAULT_MODEL, settings.DEFAULT_TEMPERATURE, settings.DEFAULT_THEME, True if self.db.is_postgres else 1, user_id
         )
+        await self.db.execute("UPDATE chat_preferences SET reply_style = 'auto' WHERE user_id = ?", user_id)
         return await self.get_or_create_user(user_id)
+
+    async def chat_preferences(self, uid: int) -> dict:
+        return await self.db.fetchrow(
+            "SELECT active_chat, reply_style FROM chat_preferences WHERE user_id = ?", uid
+        ) or {"active_chat": None, "reply_style": "auto"}
+
+    async def set_style(self, uid: int, style: str) -> None:
+        await self.db.execute(
+            """INSERT INTO chat_preferences(user_id, reply_style) VALUES (?, ?)
+               ON CONFLICT(user_id) DO UPDATE SET reply_style = excluded.reply_style""", uid, style)
+
+    async def create_chat(self, uid: int, title: str) -> int:
+        chat_id = await self.db.insert_id(
+            "INSERT INTO conversations(user_id, title) VALUES (?, ?)", uid, title)
+        await self.select_chat(uid, chat_id)
+        return chat_id
+
+    async def select_chat(self, uid: int, chat_id: Optional[int]) -> bool:
+        if chat_id is not None and not await self.db.fetchval(
+            "SELECT id FROM conversations WHERE user_id = ? AND id = ?", uid, chat_id
+        ):
+            return False
+        await self.db.execute(
+            """INSERT INTO chat_preferences(user_id, active_chat) VALUES (?, ?)
+               ON CONFLICT(user_id) DO UPDATE SET active_chat = excluded.active_chat""", uid, chat_id)
+        return True
+
+    async def list_chats(self, uid: int, offset: int) -> list:
+        return await self.db.fetch(
+            """SELECT id, title FROM conversations WHERE user_id = ?
+               ORDER BY updated_at DESC, id DESC LIMIT 7 OFFSET ?""", uid, offset)
+
+    async def save_turn(self, uid, chat_id, question, answer, model):
+        # Store both sides together even if a second request finishes concurrently.
+        await self.db.execute(
+            """INSERT INTO messages(user_id, conversation_id, role, content, model_used)
+               VALUES (?, ?, 'user', ?, ?), (?, ?, 'assistant', ?, ?)""",
+            uid, chat_id, question, model, uid, chat_id, answer, model)
+        if chat_id is not None:
+            await self.db.execute(
+                """UPDATE conversations SET updated_at = CURRENT_TIMESTAMP,
+                   title = CASE WHEN title = '' THEN ? ELSE title END
+                   WHERE user_id = ? AND id = ?""", " ".join(question.split())[:52], uid, chat_id)
+
+    async def save_answer(self, uid, message_id, title, answer_html):
+        await self.db.execute(
+            """INSERT INTO saved_answers(user_id, message_id, title, answer_html)
+               VALUES (?, ?, ?, ?) ON CONFLICT(user_id, message_id) DO NOTHING""",
+            uid, message_id, title, answer_html)
+
+    async def saved_answers(self, uid, offset):
+        return await self.db.fetch(
+            """SELECT message_id, title FROM saved_answers WHERE user_id = ?
+               ORDER BY saved_at DESC, message_id DESC LIMIT 7 OFFSET ?""", uid, offset)
+
+    async def saved_answer(self, uid, message_id):
+        return await self.db.fetchval(
+            "SELECT answer_html FROM saved_answers WHERE user_id = ? AND message_id = ?", uid, message_id)
+
+    async def unsave(self, uid, message_id):
+        await self.db.execute(
+            "DELETE FROM saved_answers WHERE user_id = ? AND message_id = ?", uid, message_id)
 
     async def add_message(self, user_id: int, role: str, content: str, model_used: Optional[str] = None) -> None:
         """Appends a message to conversation history."""
@@ -139,18 +202,18 @@ class Repository:
             user_id, role, content, model_used
         )
 
-    async def get_recent_messages(self, user_id: int, limit: int = settings.MAX_HISTORY_MESSAGES) -> List[ChatMessage]:
+    async def get_recent_messages(self, user_id: int, limit: int = settings.MAX_HISTORY_MESSAGES, chat_id: Optional[int] = None) -> List[ChatMessage]:
         """Fetches the most recent conversation messages in chronological order."""
         rows = await self.db.fetch(
             """
             SELECT * FROM (
                 SELECT * FROM messages
-                WHERE user_id = ?
+                WHERE user_id = ? AND COALESCE(conversation_id, 0) = ?
                 ORDER BY id DESC
                 LIMIT ?
             ) sub ORDER BY id ASC
             """,
-            user_id, limit
+            user_id, chat_id or 0, limit
         )
         return [
             ChatMessage(

@@ -11,10 +11,12 @@ from database.repository import repo, UserSettings
 from providers.registry import registry
 from providers.base import ProviderMessage, AIProviderError
 from utils.themes import Theme
+from bot.handlers.workspace import STYLES
 from bot.delivery import deliver_answer
 from bot.keyboards.main import get_back_keyboard
 from bot.states.form_states import InteractivePromptForm
 from utils.logger import logger
+from utils.maths import maths_or_model
 
 router = Router(name="chat_router")
 
@@ -26,6 +28,7 @@ async def handle_user_chat_query(
     query_text: str,
     *,
     selected_answer: str | None = None,
+    maths: bool = False,
 ) -> None:
     query_text = query_text.strip()
     if not query_text:
@@ -49,15 +52,22 @@ async def handle_user_chat_query(
 
     try:
         provider_history = []
+        chat_id = None
+        if private:
+            prefs = await repo.chat_preferences(user_settings.user_id)
+            chat_id = prefs["active_chat"]
+            style = STYLES.get(prefs["reply_style"], STYLES["auto"])
+            system_prompt += f"\nDefault reply style unless the user requests otherwise: {style[1]}"
         if selected_answer:
             provider_history = [
                 ProviderMessage(role="user", content="Here is the answer I want to revise."),
                 ProviderMessage(role="assistant", content=selected_answer),
             ]
         elif private:
-            recent = await repo.get_recent_messages(user_settings.user_id, limit=settings.MAX_HISTORY_MESSAGES)
+            recent = await repo.get_recent_messages(user_settings.user_id, limit=settings.MAX_HISTORY_MESSAGES, chat_id=chat_id)
             provider_history = [ProviderMessage(role=m.role, content=m.content) for m in recent]
-        response = await registry.execute_query(
+        response = await maths_or_model(
+            registry, force=maths,
             model_id=user_settings.model,
             prompt=query_text,
             system_prompt=system_prompt,
@@ -65,6 +75,7 @@ async def handle_user_chat_query(
             temperature=user_settings.temperature
         )
 
+        model = "calculator" if response.provider == "calculator" else user_settings.model
         await deliver_answer(message, thinking_msg, response.text, response.model_name, user_settings.theme)
     except AIProviderError as exc:
         logger.warning("Chat provider failed: %s", type(exc).__name__)
@@ -80,13 +91,12 @@ async def handle_user_chat_query(
     try:
         if private:
             saved_query = query_text if not selected_answer else f"{query_text}\n\n{selected_answer}"
-            await repo.add_message(user_settings.user_id, "user", saved_query, user_settings.model)
-            await repo.add_message(user_settings.user_id, "assistant", response.text, user_settings.model)
+            await repo.save_turn(user_settings.user_id, chat_id, saved_query, response.text, model)
 
         # Record usage
         await repo.record_usage(
             user_id=user_settings.user_id,
-            model_used=user_settings.model,
+            model_used=model,
             request_type="chat",
             prompt_tokens=response.prompt_tokens,
             completion_tokens=response.completion_tokens
@@ -125,7 +135,27 @@ async def cmd_chat(message: Message, user_settings: UserSettings, theme: Theme, 
     await handle_user_chat_query(message, user_settings, theme, args)
 
 
+@router.message(Command("math", "maths"))
+async def cmd_math(message: Message, user_settings: UserSettings, theme: Theme, state: FSMContext):
+    await state.clear()
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) == 2:
+        await handle_user_chat_query(message, user_settings, theme, parts[1], maths=True)
+        return
+    await state.set_state(InteractivePromptForm.waiting_for_math_input)
+    await message.reply("Send a maths problem, for example 2x + 5 = 17 or 15% of 840.",
+                        reply_markup=get_back_keyboard())
+
+
+@router.message(InteractivePromptForm.waiting_for_math_input, F.text)
+async def process_math(message: Message, user_settings: UserSettings, theme: Theme, state: FSMContext):
+    await state.clear()
+    await handle_user_chat_query(message, user_settings, theme, message.text, maths=True)
+
+
 PROMPTS = {
+    "nav:math": (InteractivePromptForm.waiting_for_math_input, "Maths",
+                 "Type an expression, equation or word problem.", "Solve x\u00b2 - 5x + 6 = 0"),
     "nav:web": (InteractivePromptForm.waiting_for_web_input, "Search the web",
                 "What would you like to look up?", "Find this month's space launches with sources."),
     "nav:image": (InteractivePromptForm.waiting_for_image_input, "Create an image",

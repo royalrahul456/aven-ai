@@ -16,6 +16,7 @@ def get_help_sections(theme: Theme) -> dict[str, str]:
     return {
         "basic": (
             f"<blockquote><b>🚀 {to_sans_bold('CORE COMMANDS')}</b>\n\n"
+            f"{b} <code>/new</code>  /chats  /saved  /style  /export  (private)\n"
             f"{b} <code>/start</code> — Open dashboard\n"
             f"{b} <code>/help</code> — Command encyclopedia\n"
             f"{b} <code>/chat &lt;msg&gt;</code> — Chat with AVEN\n"
@@ -24,6 +25,7 @@ def get_help_sections(theme: Theme) -> dict[str, str]:
             f"{b} <code>/models</code> — Switch AI engines</blockquote>"
         ),
         "tools": (
+            f"{b} <code>/math</code> - Calculate or solve an equation\n"
             f"<blockquote><b>🧠 {to_sans_bold('AI REASONING & ART')}</b>\n\n"
             f"{b} <code>/image &lt;prompt&gt;</code> — FLUX.1 image generator\n"
             f"{b} <code>/imagine &lt;prompt&gt;</code> — AI artwork studio\n"
@@ -68,9 +70,10 @@ def build_full_help(theme: Theme) -> str:
     return (
         f"<blockquote><b>{theme.header_prefix} {brand}</b>\n\n"
         f"<b>🚀 {to_sans_bold('CORE')}</b>\n"
+        f"{b} <code>/new</code>  /chats  /saved  /style  /export  (private)\n"
         f"{b} <code>/start</code> • <code>/chat</code> • <code>/ask</code> • <code>/image</code> • <code>/models</code>\n\n"
         f"<b>🧠 {to_sans_bold('REASONING & ART')}</b>\n"
-        f"{b} <code>/image</code> • <code>/think</code> • <code>/explain</code>\n"
+        f"{b} <code>/math</code> • <code>/think</code> • <code>/explain</code>\n"
         f"{b} <code>/summarize</code> • <code>/rewrite</code> • <code>/translate</code>\n\n"
         f"<b>💻 {to_sans_bold('DEVELOPER')}</b>\n"
         f"{b} <code>/code</code> • <code>/debug</code> • <code>/explaincode</code>\n"

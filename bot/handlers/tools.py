@@ -1,6 +1,7 @@
 """AI Tools handlers: /think, /explain, /summarize, /rewrite, /translate."""
 from __future__ import annotations
 
+from functools import partial
 from aiogram import Router, F
 from aiogram.filters import Command
 from aiogram.types import Message, CallbackQuery
@@ -10,6 +11,7 @@ from providers.registry import registry
 from providers.base import ProviderMessage, AIProviderError
 from utils.themes import Theme
 from bot.delivery import deliver_answer
+from utils.maths import maths_or_model
 from bot.keyboards.main import get_back_keyboard
 from bot.keyboards.tools import get_language_selector_keyboard
 from bot.states.form_states import TranslateForm, InteractivePromptForm
@@ -34,7 +36,10 @@ async def run_ai_task(
         system_prompt = f"{system_prompt}\n\nUser Custom Instructions:\n{user_settings.custom_instructions}"
 
     try:
-        response = await registry.execute_query(
+        execute = registry.execute_query
+        if task_name in ("think", "explain"):
+            execute = partial(maths_or_model, registry, explain=True)
+        response = await execute(
             model_id=model_to_use,
             prompt=prompt,
             system_prompt=system_prompt,

@@ -18,6 +18,7 @@ class CodeConvertForm(StatesGroup):
 
 class InteractivePromptForm(StatesGroup):
     waiting_for_chat_input = State()
+    waiting_for_math_input = State()
     waiting_for_think_input = State()
     waiting_for_web_input = State()
     waiting_for_code_input = State()

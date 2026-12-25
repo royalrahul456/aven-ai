@@ -1,6 +1,7 @@
 """AVEN AI Master Handlers Router."""
 from aiogram import Router
 
+from bot.handlers.workspace import router as workspace_router
 from bot.handlers.start import router as start_router
 from bot.handlers.help import router as help_router
 from bot.handlers.models import router as models_router
@@ -15,6 +16,7 @@ from bot.handlers.chat import router as chat_router
 def get_main_router() -> Router:
     main_router = Router(name="main_master_router")
     main_router.include_router(start_router)
+    main_router.include_router(workspace_router)
     main_router.include_router(help_router)
     main_router.include_router(models_router)
     main_router.include_router(settings_router)

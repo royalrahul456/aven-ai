@@ -11,6 +11,7 @@ from providers.base import (
     AIProviderError
 )
 from utils.logger import logger
+from utils.maths import looks_like_maths, MATH_GUIDE
 
 if TYPE_CHECKING:
     from providers.registry import ProviderRegistry
@@ -39,10 +40,13 @@ class AutoProvider(AIProvider):
         web_keywords = [
             "latest", "today", "yesterday", "news", "current price", "stock price",
             "weather in", "score of", "who won", "release date of", "who is the current",
-            "recent news", "what happened in", "2025", "2026"
+            "recent news", "what happened in"
         ]
         if any(kw in prompt_lower for kw in web_keywords):
             return "web"
+
+        if looks_like_maths(prompt):
+            return "reasoning"
 
         # Check for code indicators
         code_keywords = [
@@ -72,7 +76,7 @@ class AutoProvider(AIProvider):
         elif intent == "code":
             return ["aven_pro", "aven_mistral", "aven_claude", "aven_flash", "aven_ultra"]
         elif intent == "reasoning":
-            return ["aven_pro", "aven_mistral", "aven_opus", "aven_ultra", "aven_claude"]
+            return ["aven_pro", "aven_mistral", "aven_opus", "aven_ultra", "aven_claude", "aven_flash", "aven_swift"]
         else:  # fast / general
             return ["aven_pro", "aven_flash", "aven_mistral", "aven_swift", "aven_ultra"]
 
@@ -84,7 +88,7 @@ class AutoProvider(AIProvider):
         temperature: float = 0.7,
         max_tokens: int = 4096,
     ) -> ProviderResponse:
-        intent = self.classify_intent(prompt)
+        intent = "reasoning" if MATH_GUIDE in (system_prompt or "") else self.classify_intent(prompt)
         candidates = self.get_candidate_chain(intent)
         logger.info(f"Auto mode classified intent as '{intent}'. Candidate priority: {candidates}")
 
