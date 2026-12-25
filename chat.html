@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aven AI</title>
+<link rel="stylesheet" href="aven.css">
+<script>
+if(location.protocol==="https:") document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
+try{document.documentElement.dataset.theme=localStorage.getItem('aven-theme')||'dark'}catch{}
+</script>
+<script defer src="aven.js"></script>
+</head>
+<body>
+<svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="logo" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M1 28 14 4q2-4 4 0l13 24h-7L16 12 8 28Zm10-1 5-9 5 9Z"/></symbol>
+<symbol id="panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+<symbol id="new" viewBox="0 0 24 24"><path d="M12 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-6M9 15l1-4 9-9 3 3-9 9-4 1Z"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+<symbol id="tune" viewBox="0 0 24 24"><path d="M4 7h3m4 0h9M4 17h9m4 0h3"/><circle cx="9" cy="7" r="2.2"/><circle cx="15" cy="17" r="2.2"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+<symbol id="pen" viewBox="0 0 24 24"><path d="m3 21 2-6L18 2l4 4L9 19l-6 2Zm12-16 4 4M5 15l4 4"/></symbol>
+<symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></symbol>
+<symbol id="bulb" viewBox="0 0 24 24"><path d="M9 17c0-3-4-4-4-9a7 7 0 0 1 14 0c0 5-4 6-4 9H9Zm1 4h4"/></symbol>
+<symbol id="math" viewBox="0 0 24 24"><path d="M3 12h4l3 8 5-16h6M16 12l5 6m-5 0 5-6"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a2 2 0 0 0-2-2H5a3 3 0 0 0-3 3v8a2 2 0 0 0 2 2h1"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 0v4"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+</svg>
+<div id="shade"></div>
+<aside id="side">
+<div class="brand"><svg><use href="#logo"/></svg>Aven<span>AI</span><button class="icon" id="collapse" aria-label="Hide sidebar"><svg><use href="#panel"/></svg></button></div>
+<nav>
+<button id="newChat"><svg><use href="#new"/></svg>New chat</button>
+<button id="searchChats"><svg><use href="#search"/></svg>Search chats</button>
+<button id="studio"><svg><use href="#grid"/></svg>Study tools</button>
+</nav>
+<div class="recent">Chats</div>
+<div id="history"></div>
+<button id="profile"><span id="avatar">A</span><span id="name">Aven AI</span><svg><use href="#tune"/></svg></button>
+</aside>
+<main>
+<header>
+<button class="icon" id="expand" aria-label="Show sidebar"><svg><use href="#panel"/></svg></button>
+<button id="model" aria-label="Choose AI model"><span id="modelName">Aven Auto</span><svg><use href="#chev"/></svg></button>
+<button id="theme" class="icon" aria-label="Switch theme"><svg><use href="#sun"/></svg></button>
+<button id="fresh" class="icon" aria-label="New chat"><svg><use href="#new"/></svg></button>
+</header>
+<section id="feed" aria-label="Conversation" tabindex="-1"><div id="messages"></div></section>
+<div id="stage">
+<div id="hero">
+<svg id="orb" viewBox="-70 -70 140 140" aria-hidden="true"><defs><linearGradient id="aqua" x1=".1" y1=".1" x2=".85" y2=".9"><stop stop-color="#92ffe0"/><stop offset=".45" stop-color="#44d4c1"/><stop offset="1" stop-color="#6696f3"/></linearGradient></defs></svg>
+<h1>How can I help?</h1>
+</div>
+<div id="composer">
+<div id="selection" hidden><button id="clearTool"><span></span><svg><use href="#close"/></svg></button></div>
+<textarea rows="1" id="input" aria-label="Message Aven" placeholder="Message Aven" maxlength="8000"></textarea>
+<div class="bar">
+<button class="icon" id="attach" aria-label="Attach text file" title="Attach a text file"><svg><use href="#plus"/></svg></button>
+<input type="file" id="file" hidden accept=".txt,.md,.csv,.py,.js,.json">
+<button id="tools"><svg><use href="#tune"/></svg>Tools</button>
+<button id="dictate" class="icon" aria-label="Dictate" hidden><svg><use href="#mic"/></svg></button>
+<button id="send" class="icon" aria-label="Send message" disabled><svg><use href="#arrow"/></svg></button>
+</div></div>
+<div id="shortcuts">
+<button data-tool="write"><svg><use href="#pen"/></svg>Help me write</button>
+<button data-tool="math"><svg><use href="#math"/></svg>Solve maths</button>
+<button data-tool="code"><svg><use href="#code"/></svg>Code</button>
+<button data-tool="ideas"><svg><use href="#bulb"/></svg>Brainstorm</button>
+</div>
+</div>
+<footer>Aven can make mistakes. Check important information.</footer>
+</main>
+<dialog id="picker"><div class="heading"><h2></h2><button id="closePicker" class="icon" aria-label="Close"><svg><use href="#close"/></svg></button></div><div id="options"></div></dialog>
+<div id="notice" role="status" hidden></div>
+</body></html>

@@ -21,6 +21,8 @@ formulas, without LaTeX delimiters. For a hint request, stop before the solution
 def looks_like_maths(text: str) -> bool:
     if re.search(r"\b(?:code|script|python|javascript|debug|program|java|sql|html|css)\b|```", text, re.I):
         return False
+    if re.search(r"\b(?:velocity|acceleration|displacement|speed|distance|kinematics|starts? from rest)\b", text, re.I) and re.search(r"\d", text):
+        return True
     return bool(re.search(
         r"\b(?:maths?|algebra|trigonometry|quadratic|equations?|differentiate|derivative|"
         r"integrate|integral|calculus|probability|simplify|percentage|fractions?|"

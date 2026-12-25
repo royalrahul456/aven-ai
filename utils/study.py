@@ -6,10 +6,12 @@ from html import escape
 
 import pymupdf as pdf
 
+from utils.math_text import readable_math
 from utils.maths import _parse
 
 
 def exam_pdf(title, body):
+    body = readable_math(body)
     lines = []
     for line in body[:60000].splitlines():
         heading = line.startswith("#") or (line.startswith("**") and line.endswith("**"))

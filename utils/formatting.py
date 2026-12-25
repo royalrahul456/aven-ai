@@ -4,6 +4,7 @@ from __future__ import annotations
 import html
 import re
 from typing import Optional
+from utils.math_text import readable_math
 from utils.themes import Theme, get_theme
 
 
@@ -38,6 +39,7 @@ def _inline(line: str) -> str:
 
 
 def markdown_to_telegram_html(markdown_text: str, theme: Optional[Theme] = None) -> str:
+    markdown_text = readable_math(markdown_text)
     bullet = theme.bullet if theme else "\u2022"
 
     def prose(text: str) -> str:

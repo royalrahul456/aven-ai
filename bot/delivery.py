@@ -2,11 +2,13 @@
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import Message, BufferedInputFile
 from bot.keyboards.main import get_response_action_keyboard
+from utils.math_text import readable_math
 from utils.formatting import format_aven_response_card, escape_html
 
 
 async def deliver_answer(message: Message, status: Message, body: str,
                          model: str, theme_id: str, *, retry=False) -> None:
+    body = readable_math(body)
     if not body.strip():
         await status.edit_text("No text came back. Try rephrasing or choose another model with /models.")
         return

@@ -33,7 +33,7 @@ INTRO = (
     "<blockquote>Send a photo, PDF, DOCX, text file or voice note here. "
     "Caption a photo with /edit and your instructions to change it. "
     "Uploads and speech requests go to Gemini. Voice notes also get a spoken answer.</blockquote>\n\n"
-    "Use /app for the full-screen study tools."
+    "Use /app for chat or /studyapp for full-screen study tools."
 )
 
 
@@ -137,7 +137,7 @@ async def study(message, user, tool, topic):
     await repo.record_usage(user.user_id, user.model, tool, response.prompt_tokens, response.completion_tokens)
 
 
-@router.message(Command("studio", "app", "admin", "memory", "remember", "forget", *TOOLS))
+@router.message(Command("studio", "app", "studyapp", "admin", "memory", "remember", "forget", *TOOLS))
 async def command_handler(message: Message, command: CommandObject, state: FSMContext, user_settings):
     if message.chat.type != "private":
         await message.reply("Open Aven in private chat for this feature.")
@@ -145,7 +145,15 @@ async def command_handler(message: Message, command: CommandObject, state: FSMCo
     await state.clear()
     uid = message.from_user.id
     action, arg = command.command, (command.args or "").strip()
-    if action in TOOLS:
+    if action == "studyapp":
+        url = settings.MINI_APP_URL or (os.getenv("RENDER_EXTERNAL_URL", "").rstrip("/") + "/app")
+        if url.startswith("https://"):
+            await message.answer("Open study tools", reply_markup=ReplyKeyboardMarkup(
+                keyboard=[[KeyboardButton(text="Aven Studio", web_app=WebAppInfo(url=url.rstrip("/") + "/study"))]],
+                resize_keyboard=True, one_time_keyboard=True))
+        else:
+            await message.answer(INTRO, parse_mode="HTML", reply_markup=menu())
+    elif action in TOOLS:
         source = message.reply_to_message
         await study(message, user_settings, action, arg or (source.text if source and source.text else ""))
     elif action == "studio":
@@ -155,9 +163,9 @@ async def command_handler(message: Message, command: CommandObject, state: FSMCo
         if not url.startswith("https://"):
             await message.answer("The Mini App needs an HTTPS address. All five tools are available in /studio.")
             return
-        await message.answer("Tap below to launch Aven Studio.", reply_markup=ReplyKeyboardMarkup(
-            keyboard=[[KeyboardButton(text="Open Aven Studio", web_app=WebAppInfo(url=url))]],
-            resize_keyboard=True, one_time_keyboard=True))
+        await message.answer("Open Aven to chat and revisit conversations.", reply_markup=InlineKeyboardMarkup(
+            inline_keyboard=[[InlineKeyboardButton(text="Open Aven AI", web_app=WebAppInfo(url=url))]]))
+        return
     elif action == "admin":
         if str(uid) not in settings.ADMIN_IDS.replace(" ", "").split(","):
             await message.answer("Admin access required.")

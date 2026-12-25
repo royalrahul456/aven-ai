@@ -1,5 +1,11 @@
 # ⚡ AVEN AI — Premium Telegram AI Platform
 
+## Aven chat app
+
+On Windows, double-click Aven.cmd in the project directory. Alternatively run `python desktop.py`. Install requirements.txt first. Keep the launcher running while chatting. Stop it with Ctrl+C. It starts a loopback server on a free port, opens a private session in your default browser and stores chat history in data/desktop.db. Desktop sessions share this local database and use the configured AI providers. Keep the launch link private. The desktop launcher does not start Telegram polling.
+
+In Telegram use /app, then tap Open Aven AI. The Mini App shares your bot conversations and style. Choose an existing chat in the sidebar or start a new one. The first message creates the conversation. The model picker applies to the current window. Attachments in the chat UI are small text files that become part of your question and history. For photos and PDFs use the Telegram bot. Dictation is available where supported by the browser. Download generated graphs and diagrams before switching chats.
+
 ## Aven Studio
 
 Start with /studio in a private Telegram chat. The existing text chat, model selection and /math work independently of the Mini App.
@@ -16,14 +22,15 @@ Start with /studio in a private Telegram chat. The existing text chat, model sel
 | /memory and /forget 1 | Inspect up to ten notes and clear a numbered slot |
 | /speak with text or as a reply | AI speech for up to 1,500 characters |
 | /edit Change the sky to sunset | Use as a photo caption or reply to a photo |
-| /app | Open the five study tools in a Telegram Mini App |
+| /app | Open the Aven chat interface |
+| /studyapp | Open the original five study tools |
 | /admin | Aggregate requests, users and reported tokens by feature |
 
 ### Running the new features
 
 - Install the updated requirements before restarting the bot. The database startup scripts add personal_memory on SQLite and PostgreSQL. Use persistent storage for saved chats and notes.
 - Set ADMIN_IDS to comma-separated numeric Telegram user IDs. Empty disables the dashboard. Usage is recorded by feature. Token counts may be absent from streaming or media responses and are not billing totals.
-- The current HTTP server serves studio.html at /app. Set MINI_APP_URL to the full public HTTPS URL including /app. On Render the bot also recognizes RENDER_EXTERNAL_URL automatically. Launch through the keyboard offered by /app. The static page holds no bot credentials.
+- The HTTP server serves chat.html at /app, the authenticated API at /app/api and studio.html at /app/study. Set MINI_APP_URL to the full public HTTPS URL including /app. On Render the bot also recognizes RENDER_EXTERNAL_URL automatically. Launch through the inline button offered by /app. Use a fresh launch after 24 hours. The static page holds no bot credentials.
 - For media, configure GEMINI_API_KEY and models your account can use in GEMINI_MODEL, GEMINI_IMAGE_MODEL and GEMINI_VOICE_MODEL. The latter two require image editing and speech output respectively. Calls may incur provider charges. If OGG encoding is unavailable the voice is returned as a WAV attachment.
 - Private photos, documents and voice notes are submitted to Gemini automatically. Add a caption to ask a specific question. Supported inputs include photos, PDFs, DOCX text, Markdown, CSV, UTF-8 text and Telegram voice notes. The limit is 7 MB per file, two minutes for voice and 80,000 characters for extracted text. DOCX embedded images are skipped. Uploads are processed in memory. Voice transcripts enter private chat history and the selected chat model receives the transcript. Speech sends the text being read to Gemini. Avoid sending sensitive material.
 - Saved notes are included in private chat model requests. Removing a note does not erase previous chat messages. Retry sends the original standalone text question to the chosen provider without changing your default model. It needs the original Telegram reply context. Use Listen or PDF for individual standard-length replies.

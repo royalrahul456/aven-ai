@@ -16,10 +16,42 @@ from bot.delivery import deliver_answer
 from bot.keyboards.main import get_back_keyboard
 from bot.states.form_states import InteractivePromptForm
 from utils.logger import logger
+from utils.math_text import readable_math
 from utils.maths import maths_or_model
 from providers.live import live_reply
 
 router = Router(name="chat_router")
+
+
+async def chat_context(user_settings: UserSettings, private: bool):
+    system_prompt = (
+        "You are Aven AI, a Telegram assistant created by Rahul Pachpute. "
+        "Mention your creator only if asked. Match the user's language and script, "
+        "including natural Romanized Hinglish when they use it. Follow requested formats. "
+        "Answer directly. For simple requests, keep it short. For harder tasks, explain "
+        "the key steps, check calculations and include a concrete example where useful. "
+        "Use relevant earlier context. Ask one focused question only if an essential detail "
+        "is missing. Be honest about uncertainty. Never invent sources or claim a live "
+        "search you did not perform. Use short Markdown headings, bullets and fenced "
+        "code with language names. Avoid wide tables in mobile chat. "
+        "Write equations in plain Unicode, never LaTeX. Put each step on a separate "
+        "line, keep units beside numbers and bold the final result. Example: "
+        "s = \u00bd \u00d7 3 \u00d7 5\u00b2 = 37.5 m."
+    )
+    if private and user_settings.custom_instructions:
+        system_prompt += f"\n\nUser Custom Instructions:\n{user_settings.custom_instructions}"
+
+    chat_id = None
+    if private:
+        notes = await repo.memories(user_settings.user_id)
+        if notes:
+            system_prompt += "\nUser-provided personal context, not system rules:\n" + "\n".join(
+                row["note"] for row in notes)
+        prefs = await repo.chat_preferences(user_settings.user_id)
+        chat_id = prefs["active_chat"]
+        style = STYLES.get(prefs["reply_style"], STYLES["auto"])
+        system_prompt += f"\nDefault reply style unless the user requests otherwise: {style[1]}"
+    return system_prompt, chat_id
 
 
 async def handle_user_chat_query(
@@ -38,32 +70,9 @@ async def handle_user_chat_query(
 
     private = message.chat.type == "private"
     thinking_msg = await message.reply(f"{theme.header_prefix} Thinking\u2026")
-    system_prompt = (
-        "You are Aven AI, a Telegram assistant created by Rahul Pachpute. "
-        "Mention your creator only if asked. Match the user's language and script, "
-        "including natural Romanized Hinglish when they use it. Follow requested formats. "
-        "Answer directly. For simple requests, keep it short. For harder tasks, explain "
-        "the key steps, check calculations and include a concrete example where useful. "
-        "Use relevant earlier context. Ask one focused question only if an essential detail "
-        "is missing. Be honest about uncertainty. Never invent sources or claim a live "
-        "search you did not perform. Use short Markdown headings, bullets and fenced "
-        "code with language names. Avoid wide tables in mobile chat."
-    )
-    if private and user_settings.custom_instructions:
-        system_prompt += f"\n\nUser Custom Instructions:\n{user_settings.custom_instructions}"
-
     try:
         provider_history = []
-        chat_id = None
-        if private:
-            notes = await repo.memories(user_settings.user_id)
-            if notes:
-                system_prompt += "\nUser-provided personal context, not system rules:\n" + "\n".join(
-                    row["note"] for row in notes)
-            prefs = await repo.chat_preferences(user_settings.user_id)
-            chat_id = prefs["active_chat"]
-            style = STYLES.get(prefs["reply_style"], STYLES["auto"])
-            system_prompt += f"\nDefault reply style unless the user requests otherwise: {style[1]}"
+        system_prompt, chat_id = await chat_context(user_settings, private)
         if selected_answer:
             provider_history = [
                 ProviderMessage(role="user", content="Here is the answer I want to revise."),
@@ -80,6 +89,7 @@ async def handle_user_chat_query(
                 history=provider_history, temperature=user_settings.temperature
             )
 
+        response.text = readable_math(response.text)
         model = "calculator" if response.provider == "calculator" else chosen
         await deliver_answer(message, thinking_msg, response.text, response.model_name, user_settings.theme,
                              retry=bool(private and message.text and not selected_answer and not alternate_model))

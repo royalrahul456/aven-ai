@@ -7,6 +7,7 @@ from contextvars import ContextVar
 from aiogram.exceptions import TelegramAPIError
 
 from config import settings
+from utils.math_text import readable_math
 from providers.base import AIProviderError
 
 preview = ContextVar("aven_preview", default=None)
@@ -23,7 +24,10 @@ def live_reply(status):
             return
         last = time.monotonic()
         try:
-            await status.edit_text(text[:1750] + " ▍", parse_mode=None, disable_web_page_preview=True)
+            snippet = readable_math(text[:1750])
+            if "\\" in snippet or "$" in snippet:
+                return
+            await status.edit_text(snippet + " ▍", parse_mode=None, disable_web_page_preview=True)
         except TelegramAPIError:
             enabled = False
 

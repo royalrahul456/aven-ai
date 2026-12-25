@@ -17,6 +17,7 @@ from database.db import db_manager
 from utils.logger import logger
 from bot.middlewares import ThrottlingMiddleware, UserSessionMiddleware, ErrorHandlerMiddleware
 from bot.handlers import get_main_router
+from bot.webchat import install_chat
 
 
 async def setup_bot_commands(bot: Bot) -> None:
@@ -24,7 +25,8 @@ async def setup_bot_commands(bot: Bot) -> None:
     commands = [
         BotCommand(command="start", description="Start AVEN AI"),
         BotCommand(command="studio", description="Open Aven Studio"),
-        BotCommand(command="app", description="Launch the study Mini App"),
+        BotCommand(command="app", description="Open Aven AI chat"),
+        BotCommand(command="studyapp", description="Launch the study Mini App"),
         BotCommand(command="exam", description="Make exam notes as a PDF"),
         BotCommand(command="pdf", description="Turn text or a reply into a PDF"),
         BotCommand(command="quiz", description="Create a practice quiz"),
@@ -96,7 +98,8 @@ async def studio_page(request: web.Request) -> web.FileResponse:
 async def start_health_server(port: int) -> web.AppRunner:
     """Starts a minimal asynchronous health check server on the specified port."""
     app = web.Application()
-    app.router.add_get("/app", studio_page)
+    install_chat(app)
+    app.router.add_get("/app/study", studio_page)
     app.router.add_get("/", health_handler)
     app.router.add_get("/health", health_handler)
     app.router.add_get("/ping", health_handler)
